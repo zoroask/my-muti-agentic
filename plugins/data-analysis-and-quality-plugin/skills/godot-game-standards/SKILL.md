@@ -10,7 +10,7 @@ Shared rules for every game built in this project. Followed by the Game cluster 
 ## Steps
 1. **Location** — one game per `<project-root>/<game>/`, with `project.godot` at its root. Ask which folder if it was not given. Never write game files into `.claude/`.
 2. **Read first** — read `project.godot` and the existing scenes and scripts before proposing anything.
-3. **Clarify** — the milestone in scope, the controls, and what "done" looks like for it. Ask; don't guess.
+3. **Clarify** — use an approved `design-recap.md` that covers the milestone; otherwise ask for the milestone in scope, the controls, and what "done" looks like for it. Ask; don't guess.
 4. **Propose** — a short plan plus the exact Before/After diff (or the full new file). Wait for an explicit "yes" (plugin-rules § Approval gate).
 5. **Write** — only the approved files, only inside your own folders (see Ownership).
 6. **Verify** — run `godot --headless --path <project-root>/<game> --quit` and treat any `SCRIPT ERROR` or `Parse Error` line as a failure. If `godot` is not on PATH, ask the user for the Godot executable path; never download or install it.

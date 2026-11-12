@@ -19,8 +19,8 @@ Plugin names are namespaced, e.g. `/data-analysis-and-quality-plugin:focus-proje
 ## Contents
 
 - `agents/` — 36 subagent personas (architecture, audit, automation, web app, game, design, security learning, DQA data quality)
-- `skills/` — 28 skills (plus their reference files and an index `README.md`), including `plugin-rules` (language, approval gate, secrets) that the other files cite
-- `commands/` — 10 slash commands: agent-report, audit-chain, focus-project, improve-agent, list-agents, list-skills, project-design, remove-agent, review-agents, upsert-agent
+- `skills/` — 29 skills (plus their reference files and an index `README.md`), including `plugin-rules` (language, approval gate, secrets) that the other files cite
+- `commands/` — 11 slash commands: agent-report, audit-chain, focus-project, giveme-design, improve-agent, list-agents, list-skills, project-design, remove-agent, review-agents, upsert-agent
 - `hooks/` — `env_guard.py` (blocks committing or pushing `.env` files) and `syntax_check.py` (Python syntax check after Write/Edit)
 
 `<project-root>/` in any file means the project you opened Claude Code in.

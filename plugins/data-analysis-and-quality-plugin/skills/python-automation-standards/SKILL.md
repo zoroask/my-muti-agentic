@@ -10,7 +10,7 @@ Shared rules for every Python automation script. Followed by the Automation clus
 ## Steps
 1. **Location** — scripts live in `<project-root>/<subproject>/`. Ask which subproject if it was not given. Never write scripts into `.claude/`.
 2. **Read first** — read any existing code in that subproject before proposing anything.
-3. **Clarify** — inputs, outputs, schedule, and what should happen on failure. Ask; don't guess.
+3. **Clarify** — use an approved `design-recap.md` that covers the task, or run the logic-design-selection rounds (trigger and schedule, input and output format, error handling, retry limits, result location). Ask; don't guess.
 4. **Propose** — a short plan plus the exact Before/After diff (or the full new file). Wait for an explicit "yes" (plugin-rules § Approval gate).
 5. **Write** — only the approved files.
 6. **Verify** — `python -m py_compile <file>`, then a `--dry-run` where it is safe to run.

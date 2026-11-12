@@ -12,6 +12,7 @@ Sources behind the order: Claude Code best practices (explore → plan → imple
 ## Stage 1 — Agent core: size the task
 - **Small task** — you could describe the whole change in one sentence, or it is a quick question: skip stages 2–5 and 7. A question is just answered. A change still gets the plugin-rules approval-gate response and waits for "yes" (stage 6), then any available check runs (stage 8) and the result is summarized (stage 9). Say that you took the fast path.
 - **Everything else** — run all stages in order.
+- **Design choices** — a task that builds or changes UI/UX or logic runs `/giveme-design` in Stage 5, even on the fast path. Skip it only when no choice exists (typo, rename, wording) or inside `/project-design`.
 
 ## Stage 2 — Find history
 Read in tiers and stop as soon as you have enough:
@@ -35,8 +36,10 @@ List the entries you used in the plan ("Memory used: a, b") so the user can spot
 ## Stage 5 — Design
 Turn the plan into concrete changes: exact files, diffs or new file text, and which sub-agent does what. Use the owning design agent when one exists — Architect Advisor (this library), Project Manager → Python Automation Lead (automation), Web App Lead (`<project-root>/` app builds) or Game Lead (Godot games).
 
+If Stage 1 called for design choices, first run `/giveme-design`, or reuse an approved `<project-root>/<subproject>/design-recap.md` that covers the change.
+
 ## Stage 6 — Respond to the user (plugin-rules § Approval gate)
-Summary → Workflow → Action plan → Before/After → **STOP**. Wait for an explicit "yes". Nothing is changed before this point.
+Summary → Workflow → Action plan → Before/After → **STOP**. Quote the approved design recap (or its path) in the Action plan when Stage 5 made one. Wait for an explicit "yes". Nothing is changed before this point.
 
 ## Stage 7 — Assign sub-agents
 Route by kind of work:
@@ -55,7 +58,7 @@ Route by kind of work:
 | Explanation | Code Mentor |
 | Analyze or deconstruct how an existing app, site or package is built (REA) | Architect Advisor → REA Lead |
 
-Every delegation carries a four-part brief: **objective**, **output format**, **tools and sources to use**, **boundaries** (what not to touch). Use the fewest agents that fit — each extra agent costs a full context.
+Every delegation carries a four-part brief: **objective**, **output format**, **tools and sources to use**, **boundaries** (what not to touch), plus a fifth part, **approved recap**, when one exists. A sub-agent may not change a recap choice; it reports the conflict instead. Use the fewest agents that fit — each extra agent costs a full context.
 
 ## Stage 8 — Audit and debug
 1. Runnable checks first: tests, `python -m py_compile`, `--dry-run`

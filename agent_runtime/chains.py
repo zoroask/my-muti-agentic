@@ -86,7 +86,11 @@ PIPELINE = Chain(
     steps=(
         Step(
             agents=("Web App Lead",),
-            instruction="Produce the project plan as valid JSON only, per your schema.",
+            instruction=(
+                "Produce the project plan as valid JSON only, per your schema, with "
+                "design_choices copied from the approved recap. A UI or logic task "
+                "with no recap: return the QUESTIONS JSON instead of a plan."
+            ),
         ),
         Step(
             agents=("Web App Frontend Coder", "Web App Backend Coder"),

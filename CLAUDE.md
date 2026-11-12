@@ -26,7 +26,7 @@ A Claude Code configuration library for designing and prototyping multi-agent sy
 ## Hooks
 Run the Python audit only after a system change: edits to `.claude/` (agents, skills, commands, hooks, settings), `agent_runtime/`, or `CLAUDE.md`. Skip it for chat-only work, memory, and `my-project/` content.
 Project hooks are configured in `.claude/settings.json`.
-- **PreToolUse (Write/Edit/Read/NotebookEdit/Glob/Grep/Bash/PowerShell)**: `path_guard.py` — blocks paths outside `D:\my-muti-agentic\` (the memory directory is also allowed). Checks `file_path`, `notebook_path`, `path` and batch-edit targets. For Bash/PowerShell it catches only *literal* absolute paths — a variable or a `cd` defeats it, so treat that part as a speed bump, not containment.
+- **PreToolUse (Write/Edit/Read/NotebookEdit/Glob/Grep/Bash/PowerShell)**: `path_guard.py` — blocks paths outside `D:\my-muti-agentic\` (the memory directory is also allowed). Checks `file_path`, `notebook_path`, `path`, `glob`, the `pattern` of Glob and batch-edit targets. For Bash/PowerShell it catches only *literal* absolute paths — a variable or a `cd` defeats it, so treat that part as a speed bump, not containment.
 - **PreToolUse (Bash/PowerShell)**: `env_guard.py` — blocks git commands that would force-add, commit, or push a `.env`-style file, including a force-add of a directory that would sweep one in. Fails closed if git cannot be queried.
 - **PostToolUse (Write/Edit .py files)**: `syntax_check.py` — catches Python syntax errors immediately
 - See `.claude/settings.json` and `.claude/hooks/` for details
@@ -58,6 +58,7 @@ Never put procedural steps in an agent file. Never put persona/role definitions 
 | `/focus-project` | Web App cluster: run Web App Lead → Coder → Reviewer scoped to a chosen my-project/ subproject, with a required approval gate before writing any file |
 | `/tcg` | TCG Coach cluster: Gundam Card Game prep (card search, deck review, meta, practice, event plan) via TCG Lead in my-project/tcg-coach, write-gated |
 | `/project-design` | Design Lead: requirement audit → system type → UI spec → design, diagrams, schedule and offline demo for a my-project/ idea; writes DESIGN.md + demo only after approval |
+| `/giveme-design` | Choose UI/UX and logic options round by round; save an approved design recap before any build |
 | `/run-agents` | Drive a chain through `agent_runtime/`, which enforces agent order, the 3-pass cap and approval gates in code |
 | `/full-audit-and-testing` | Audit and test every file in the project and write `audit-report.html` |
 | `/commit-push-github` | Commit and push to GitHub, gated on the audit and test suite |
