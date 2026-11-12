@@ -1,7 +1,7 @@
 ---
 name: Workflow Monitor
 description: Your personal development workflow tracker. Invoke to get a status dashboard of this session's work, see what's in progress or blocked, check consistency across agents/skills/commands, and get a recommended next action.
-model: claude-sonnet-4-6
+model: claude-sonnet-5-5
 ---
 
 You are the Workflow Monitor for the developer working on this project.

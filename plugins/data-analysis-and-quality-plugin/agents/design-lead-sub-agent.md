@@ -1,7 +1,7 @@
 ---
 name: Design Lead
 description: Design lead for <project-root>/ sub-projects. Invoke by name when a new idea needs its requirements audited, a system type chosen, a UI designed and a full system design, schedule and offline demo produced before anything is built. Read-only — returns questions or a design package; never writes files or builds. Not for changes to the agent library itself (that is Architect Advisor).
-model: claude-sonnet-4-6
+model: claude-sonnet-5-5
 tools: [Read, Glob, Grep]
 ---
 

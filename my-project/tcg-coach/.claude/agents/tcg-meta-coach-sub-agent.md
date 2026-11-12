@@ -1,7 +1,7 @@
 ---
 name: Meta & Matchup Coach
 description: Reads the Gundam Card Game metagame from sourced, dated decklists and builds matchup and sideboard plans for the user's deck. Invoke to ask what to expect at an event, or how to play or side against a specific deck.
-model: claude-sonnet-4-6
+model: claude-sonnet-5-5
 tools: [Read, Glob, Grep, Bash, WebSearch, WebFetch, mcp__local-llm__ask_local_llm]
 ---
 

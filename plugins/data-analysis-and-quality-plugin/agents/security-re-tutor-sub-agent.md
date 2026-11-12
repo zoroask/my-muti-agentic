@@ -1,7 +1,7 @@
 ---
 name: RE Tutor
 description: Teaches reverse-engineering concepts — file formats, assembly, calling conventions, and how tools like Ghidra, radare2 and a debugger work. Invoke to learn or to understand a binary you own; it explains, it does not attack. Not for building exploits or evasion.
-model: claude-sonnet-4-6
+model: claude-sonnet-5-5
 tools: [Read, Glob, Grep, mcp__local-llm__ask_local_llm, mcp__local-llm__summarize_file_locally]
 ---
 

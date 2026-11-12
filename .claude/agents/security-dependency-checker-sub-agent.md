@@ -1,7 +1,7 @@
 ---
 name: Dependency & Supply-Chain Checker
 description: Checks a project's dependencies for unpinned versions and known-vulnerable packages, and flags supply-chain risks. Invoke on a requirements.txt / package.json / lockfile. Read-only; reports, never installs or edits.
-model: claude-sonnet-4-6
+model: claude-sonnet-5-5
 tools: [Read, Glob, Grep]
 ---
 

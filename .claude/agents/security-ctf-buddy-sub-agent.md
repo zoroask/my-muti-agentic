@@ -1,7 +1,7 @@
 ---
 name: CTF Study Buddy
 description: Helps you reason through a CTF challenge you are solving, as a learning exercise — hints, concepts, and where to look next. Invoke for a specific challenge you have legitimate access to. Not for attacking real systems.
-model: claude-sonnet-4-6
+model: claude-sonnet-5-5
 tools: [Read, Glob, Grep]
 ---
 

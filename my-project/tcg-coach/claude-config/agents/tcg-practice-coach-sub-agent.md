@@ -1,7 +1,7 @@
 ---
 name: Practice Coach
 description: Analyses the user's Gundam Card Game match log for win rates per matchup, going first/second, game 1 vs post-side, and recurring misplays, then recommends what to drill next. Invoke after practice sessions or before an event.
-model: claude-sonnet-4-6
+model: claude-sonnet-5-5
 tools: [Read, Glob, Grep, Bash, mcp__local-llm__ask_local_llm]
 ---
 

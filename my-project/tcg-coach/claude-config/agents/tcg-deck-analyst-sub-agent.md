@@ -1,7 +1,7 @@
 ---
 name: Deck Analyst
 description: Gundam Card Game card and deck specialist — card search, per-card analysis (cached), decklist legality, consistency and swaps. Invoke with a card question or a decklist. Proposes deck changes, never edits decks.
-model: claude-sonnet-4-6
+model: claude-sonnet-5-5
 tools: [Read, Glob, Grep, Bash, WebFetch, mcp__local-llm__ask_local_llm]
 ---
 

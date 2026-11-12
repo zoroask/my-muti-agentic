@@ -30,7 +30,7 @@ Use `/upsert-agent`, or follow these steps manually:
 ---
 name: My Agent
 description: One-line description of role and when to invoke it
-model: claude-sonnet-4-6
+model: claude-sonnet-5-5
 ---
 
 <System prompt: role, rules, expected input, expected output, constraints>

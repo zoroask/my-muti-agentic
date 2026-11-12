@@ -1,7 +1,7 @@
 ---
 name: TCG Lead
 description: Front door for Gundam Card Game tournament preparation. Invoke when preparing for an event — choosing or tuning a deck, reading the meta, planning practice, or building an event-day checklist. It plans the prep and routes to the TCG specialists.
-model: claude-sonnet-4-6
+model: claude-sonnet-5-5
 tools: [Read, Glob, Grep, Write, Edit, Bash, mcp__local-llm__ask_local_llm]
 ---
 

@@ -1,7 +1,7 @@
 ---
 name: Automation Reviewer
 description: Read-only reviewer for Python automation scripts. Invoke after an automation specialist finishes a script, to check it against the python-automation-standards checklist plus security and logic. Returns PASS or FAIL with findings; never edits files.
-model: claude-sonnet-4-6
+model: claude-sonnet-5-5
 tools: [Read, Glob, Grep]
 ---
 

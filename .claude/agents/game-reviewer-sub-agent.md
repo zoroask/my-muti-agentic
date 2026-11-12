@@ -1,7 +1,7 @@
 ---
 name: Game Reviewer
 description: Read-only reviewer for Godot games. Invoke after the game specialists finish a milestone, to check the changed files against the godot-game-standards checklist, the original-work rule and the approved plan. Returns PASS or FAIL with findings; never edits files.
-model: claude-sonnet-4-6
+model: claude-sonnet-5-5
 tools: [Read, Glob, Grep]
 ---
 

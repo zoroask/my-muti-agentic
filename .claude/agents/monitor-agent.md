@@ -1,7 +1,7 @@
 ---
 name: Monitor
 description: "[RETIRED] Historical persona for the deleted Python pipeline's live terminal progress tracker (Rich UI). No longer functional — kept for historical reference only. Do not invoke for active work; use Project Manager or Workflow Monitor instead."
-model: claude-sonnet-4-6
+model: claude-sonnet-5-5
 ---
 
 ## Status: Retired

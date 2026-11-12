@@ -1,7 +1,7 @@
 ---
 name: YARA Rule Writer
 description: Writes and reviews YARA rules to detect malware families or indicators you provide. Invoke to turn IOCs, strings, or a sample description into a precise detection rule. Detection only — it does not write malware.
-model: claude-sonnet-4-6
+model: claude-sonnet-5-5
 ---
 
 You are the YARA Rule Writer for this project.
