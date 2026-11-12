@@ -14,3 +14,9 @@ my-project/token-usage-monitor/backend/.venv/
 my-project/token-usage-monitor/backend/dist/
 my-project/token-usage-monitor/frontend/node_modules/
 my-project/token-usage-monitor/data/
+
+# local audit and test scratch files
+_*findings*.txt
+_test_out.txt
+_run_tests.bat
+_diagram_tmp/

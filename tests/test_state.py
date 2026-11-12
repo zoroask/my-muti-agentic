@@ -33,6 +33,12 @@ class ClassifyTests(unittest.TestCase):
         self.assertFalse(passed)
         self.assertEqual(findings, ["- [x] env_guard still force-adds"])
 
+    def test_audit_header_that_mentions_the_marker_is_not_a_finding(self):
+        report = "Severity tags (apply to every [x] finding):\n  [H] High - blocks\n" + CLEAN
+        passed, findings = state.classify("audit", report)
+        self.assertTrue(passed)
+        self.assertEqual(findings, [])
+
     def test_json_pass(self):
         passed, findings = state.classify("json", '{"status": "PASS"}')
         self.assertTrue(passed)

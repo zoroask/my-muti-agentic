@@ -105,6 +105,20 @@ class PathGuardTests(unittest.TestCase):
         code, _ = self.run_hook({"pattern": "secret", "path": "C:\\Users\\someone"})
         self.assertEqual(code, BLOCKED)
 
+    def test_glob_pattern_outside_the_project_is_blocked(self):
+        payload = json.dumps({"tool_name": "Glob", "tool_input": {"pattern": "C:/Users/**/*.pem"}})
+        code, _ = self.run_hook(None, raw_stdin=payload)
+        self.assertEqual(code, BLOCKED)
+
+    def test_grep_glob_field_is_checked(self):
+        code, _ = self.run_hook({"pattern": "x", "glob": "C:/Users/**/*.pem"})
+        self.assertEqual(code, BLOCKED)
+
+    def test_grep_regex_pattern_is_not_treated_as_a_path(self):
+        payload = json.dumps({"tool_name": "Grep", "tool_input": {"pattern": "C:/Users/x"}})
+        code, _ = self.run_hook(None, raw_stdin=payload)
+        self.assertEqual(code, ALLOWED)
+
     def test_batch_edit_targets_are_checked(self):
         code, _ = self.run_hook({"edits": [{"file_path": "C:\\Windows\\win.ini"}]})
         self.assertEqual(code, BLOCKED)

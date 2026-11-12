@@ -107,6 +107,13 @@ class EnvGuardTests(unittest.TestCase):
         self.assertEqual(code, BLOCKED)
         self.assertIn(".env", stderr)
 
+    def test_global_git_option_does_not_bypass_the_commit_check(self):
+        self.add_secret()
+        git(self.root, "add", "-f", ".env")
+        for command in ("git -C . commit -m x", "git -c user.name=x push origin main"):
+            code, _ = run_hook(command, self.root)
+            self.assertEqual(code, BLOCKED, command)
+
     def test_pushing_a_staged_env_is_blocked(self):
         self.add_secret()
         git(self.root, "add", "-f", ".env")

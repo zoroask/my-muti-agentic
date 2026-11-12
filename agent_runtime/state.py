@@ -8,6 +8,7 @@ cannot talk its way past them the way it could past a prompt instruction.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -183,6 +184,9 @@ class Run:
         self.step_index = 0
 
 
+AUDIT_FINDING = re.compile(r"^\s*[-*]?\s*\[x\]\s+\S")
+
+
 def classify(mode: str, output: str) -> tuple[bool, list[str]]:
     """Decide PASS/FAIL from a verifier agent's output.
 
@@ -190,7 +194,9 @@ def classify(mode: str, output: str) -> tuple[bool, list[str]]:
     "json"  — the first JSON object must carry "status": "PASS".
     """
     if mode == "audit":
-        findings = [line.strip() for line in output.splitlines() if "[x]" in line]
+        # Only a line that *starts* with the marker is a finding; prose that
+        # merely mentions "[x]" (a report header) must not fail the audit.
+        findings = [line.strip() for line in output.splitlines() if AUDIT_FINDING.match(line)]
         return not findings, findings
     if mode == "json":
         data = first_json_object(output)

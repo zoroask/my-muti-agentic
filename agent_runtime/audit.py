@@ -448,6 +448,24 @@ def check_tracked_hygiene(root: Path) -> Check:
                 findings.append(Finding(severity, "hygiene", relative, message))
                 break
 
+    # A tracked file that .gitignore also covers means the ignore rule is a lie:
+    # the file was force-added or tracked before the rule existed.
+    try:
+        covered = subprocess.run(
+            ["git", "ls-files", "-ci", "--exclude-standard"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=True,
+        ).stdout.splitlines()
+    except (OSError, subprocess.SubprocessError):
+        covered = []
+    for relative in (line.strip() for line in covered if line.strip()):
+        findings.append(
+            Finding("H", "hygiene", relative, "tracked although .gitignore covers it (git rm --cached)")
+        )
+
     # A secret file that is neither tracked nor ignored is one `git add .` away.
     for path in root.rglob(".env*"):
         relative = path.relative_to(root).as_posix()
@@ -634,6 +652,7 @@ def run_tests(root: Path) -> TestOutcome:
 # --- findings supplied by the subagent -----------------------------------
 
 FINDING_LINE = re.compile(r"^\s*[-*]?\s*\[([HMLx ])\]\s+(.*\S)\s*$")
+INNER_SEVERITY = re.compile(r"^\[([HML])\]\s+(.*\S)\s*$")
 SPLITTERS = (" — ", " – ", " -- ", " - ")
 
 
@@ -655,6 +674,11 @@ def parse_findings(text: str, check: str = "subagent") -> list[Finding]:
         if marker == " ":
             continue
         severity = "M" if marker == "x" else marker
+        # PA Right-Hand writes `[x] [H] path:line — text`: the inner tag is the
+        # real severity, so it must not stay glued to the location.
+        inner = INNER_SEVERITY.match(remainder)
+        if inner:
+            severity, remainder = inner.group(1), inner.group(2)
 
         location, message = "", remainder
         for splitter in SPLITTERS:

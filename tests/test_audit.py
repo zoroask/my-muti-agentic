@@ -2,6 +2,7 @@
 
 import contextlib
 import io
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -27,6 +28,12 @@ class ParseFindingsTests(unittest.TestCase):
     def test_reads_severity_location_and_message(self):
         findings = audit.parse_findings("- [H] hooks/env_guard.py:42 — force-add slips through")
         self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0].severity, "H")
+        self.assertEqual(findings[0].location, "hooks/env_guard.py:42")
+        self.assertEqual(findings[0].message, "force-add slips through")
+
+    def test_checkbox_with_inner_severity_keeps_that_severity(self):
+        findings = audit.parse_findings("[x] [H] hooks/env_guard.py:42 — force-add slips through")
         self.assertEqual(findings[0].severity, "H")
         self.assertEqual(findings[0].location, "hooks/env_guard.py:42")
         self.assertEqual(findings[0].message, "force-add slips through")
@@ -121,6 +128,22 @@ class FakeProjectTests(unittest.TestCase):
         self.assertTrue(any("no `name:`" in message for message in messages))
         self.assertTrue(any("duplicate agent name" in message for message in messages))
         self.assertTrue(any("body is empty" in message for message in messages))
+
+    def test_tracked_file_covered_by_gitignore_is_high(self):
+        def run(*args):
+            subprocess.run(["git", *args], cwd=self.root, capture_output=True, check=True)
+
+        run("init", "-q")
+        write(self.root / "notes.txt", "personal\n")
+        run("add", "notes.txt")
+        write(self.root / ".gitignore", "notes.txt\n")
+        check = audit.check_tracked_hygiene(self.root)
+        covered = [f for f in check.findings if f.location == "notes.txt"]
+        self.assertEqual([f.severity for f in covered], ["H"])
+        run("rm", "-q", "--cached", "notes.txt")
+        self.assertFalse(
+            [f for f in audit.check_tracked_hygiene(self.root).findings if f.location == "notes.txt"]
+        )
 
     def test_clean_personas_pass(self):
         write(self.root / ".claude/agents/good.md", PERSONA.format(name="Good"))

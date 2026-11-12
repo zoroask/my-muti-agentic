@@ -29,7 +29,9 @@ FORCE_ADD_ENV = re.compile(
 # `git add -f .` defeats .gitignore. The lookahead stays inside one command
 # segment so an unrelated --force later in a chain does not trigger it.
 FORCE_ADD_ANY = re.compile(r"\bgit\s+add\b(?=[^;&|]*(?:\s-f\b|\s--force\b))")
-COMMIT_OR_PUSH = re.compile(r"\bgit\s+(commit|push)\b")
+# Global options may sit between `git` and the verb (`git -C . commit`), so the
+# verb is searched for within the same command segment.
+COMMIT_OR_PUSH = re.compile(r"\bgit\b[^;&|]*?\b(commit|push)\b")
 
 
 def block(message):

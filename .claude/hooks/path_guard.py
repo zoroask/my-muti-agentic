@@ -25,7 +25,9 @@ MEMORY_ROOT = os.path.normpath(
 ALLOWED_ROOTS = (PROJECT_ROOT, MEMORY_ROOT)
 
 # Every field name a tool might carry a path in.
-PATH_FIELDS = ("file_path", "notebook_path", "path")
+PATH_FIELDS = ("file_path", "notebook_path", "path", "glob")
+# Glob's `pattern` is a path; Grep's `pattern` is a regex and must not be treated as one.
+GLOB_TOOLS = ("Glob",)
 
 # A literal drive-letter or UNC path. The lookbehind keeps it from matching
 # inside a longer token: without it, HKCU:\Software matches on "U:\Software".
@@ -58,10 +60,11 @@ def is_allowed(path):
     )
 
 
-def candidate_paths(tool_input):
+def candidate_paths(tool_input, tool_name=None):
     """Every path this tool call names, across the differing field names."""
     found = []
-    for field in PATH_FIELDS:
+    fields = PATH_FIELDS + (("pattern",) if tool_name in GLOB_TOOLS else ())
+    for field in fields:
         value = tool_input.get(field)
         if isinstance(value, str) and value.strip():
             found.append(value)
@@ -100,7 +103,7 @@ def main():
     if not isinstance(tool_input, dict):
         return
 
-    for path in candidate_paths(tool_input):
+    for path in candidate_paths(tool_input, data.get("tool_name")):
         if not is_allowed(path):
             block(path, "is outside the project root")
 
