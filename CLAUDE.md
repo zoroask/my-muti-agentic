@@ -2,7 +2,7 @@
 
 ## Strict Rules (Always Enforced)
 
-1. **English only** — All responses, comments, commit messages, and documentation must be written in English. No exceptions, except Thai trigger keywords in `.claude/skills/README.md`, which exist only so Thai requests match a skill. Replies stay English regardless of the request language.
+1. **English only** — All responses, comments, commit messages, and documentation must be written in English. No exceptions, except Thai trigger keywords in `.claude/skills/README.md`, which exist only so Thai requests match a skill. Replies stay English regardless of the request language, except after `/language-mode thai`: chat replies are then in Thai for that session only. Code, comments, commits, docs and memory stay English.
 
 2. **No modifications outside this project** — Never read, write, edit, or delete any file outside `D:\my-muti-agentic\` without explicit user permission. This includes system files, other projects, and global config files.
 
@@ -61,6 +61,7 @@ Never put procedural steps in an agent file. Never put persona/role definitions 
 | `/giveme-design` | Choose UI/UX and logic options round by round; save an approved design recap before any build |
 | `/run-agents` | Drive a chain through `agent_runtime/`, which enforces agent order, the 3-pass cap and approval gates in code |
 | `/full-audit-and-testing` | Audit and test every file in the project and write `audit-report.html` |
+| `/language-mode` | Switch chat replies to Thai or English for this session |
 | `/commit-push-github` | Commit and push to GitHub, gated on the audit and test suite |
 
 ---
