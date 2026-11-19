@@ -22,7 +22,11 @@ MEMORY_ROOT = os.path.normpath(
         r"C:\Users\zoroa\.claude\projects\D--my-muti-agentic\memory",
     )
 )
-ALLOWED_ROOTS = (PROJECT_ROOT, MEMORY_ROOT)
+# Session scratchpads live here; the user allowed it on 2026-11-19.
+TEMP_ROOT = os.path.normpath(
+    os.environ.get("PATH_GUARD_TEMP", r"C:\Users\zoroa\AppData\Local\Temp\claude")
+)
+ALLOWED_ROOTS = (PROJECT_ROOT, MEMORY_ROOT, TEMP_ROOT)
 
 # Every field name a tool might carry a path in.
 PATH_FIELDS = ("file_path", "notebook_path", "path", "glob")
