@@ -91,3 +91,31 @@ copy in the model. The lowest rows are the weakest slots in the model, not neces
 - Matchup strength is not modelled. It comes only from logged games (section 5).
 - Every proposed swap goes to the Deck Analyst: check live text (`fetch_card.py`) and the meta before
   proposing it, then Before/After and "yes" before TCG Lead edits the deck.
+
+## 8. Effect simulator (effect_sim.py, deck_optimize.py --model effects)
+Full games against decklists drawn from one or more meta archetypes (by share), both seats, two greedy AIs.
+Score = share of games won (draw = 0.5); intervals are Wilson 95% (`effect_sim.py`) or paired 95% on the
+same seeds (`deck_optimize.py --model effects`).
+
+Rules used (Comprehensive Rules 1.10.0, see `rules/*.md`):
+- Pilot AP/HP modifiers come from the official card page (`cards.json` ap/hp on PILOT cards; refreshed
+  2026-11-19 after `common._num` learned signed values such as "+2").
+- Link Units attack the turn they are deployed (3-2-6-3); Blocker, First Strike, High-Maneuver, Repair.
+- Breach and battle damage hit the first shield-area card only, Base first; no carry-over (5-5-6, 13-1-2).
+- Lose on battle damage with no shields and no Base (8-5-2-2) or on an empty-deck draw (7-3-1-1).
+- Player two's EX Resource is removed once it pays a cost (6-2-4).
+
+Open assumptions (each changes results; confirm and remove):
+- Damage on Units stays until the Unit leaves play (inferred from Repair / recover-hp; CR 5-5 not read).
+- Breach and other shield-area effect damage count as effect damage (matters for Argama GD02-129).
+- Player one also draws on turn 1 (same as deck_math.py; unverified).
+
+Coverage: effects are code in `EFFECTS` (written from live text; no text stored). Cards with effect text
+outside `EFFECTS` / `KEYWORD_ONLY` play with stats and keywords only. Both tools print the "effect coverage"
+(share of card copies fully modelled) for your deck and each opponent pool; below about 90% treat that
+matchup as weak evidence. Add the next most-played uncovered cards first.
+
+Limits: the AI deploys the most expensive card it can and attacks every turn; it does not hold cards,
+bluff or plan lethal. Expensive finishers and cards that need careful timing (for example Strike Freedom's
+discard-2 attack) are undervalued, so a swap that cuts a deck's finisher needs a human check.
+Use the numbers to compare decks under the same model, not as real win rates.

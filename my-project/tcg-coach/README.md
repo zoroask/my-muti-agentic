@@ -141,6 +141,7 @@ Triggers: "prepare for a TCG tournament", "review my deck", "tcg meta", "matchup
 | `deck_check.py` | Legality: sizes, copies, colors, ban list, banned pairs, vanilla rule |
 | `deck_stats.py` | Curve, colors, link coverage, hypergeometric opening odds |
 | `deck_math.py` / `deck_optimize.py` | Exact and simulated draw odds, meta-weighted win rates, swap optimisation (theory in `knowledge/gundam-gcg/deck-math.md`) |
+| `effect_sim.py` | Effect-aware games vs meta decklists (greedy AI, both seats, Wilson CI, effect coverage); also `deck_optimize.py --model effects` |
 | `log_stats.py` | Win rates per matchup, play/draw, G1 vs post-side, misplay groups |
 | `collect_meta.py` | Collect new tournament decklists from TopDecks HQ and Egman (one request each) |
 | `card_usage.py` / `archetypes.py` / `meta_table.py` | Usage stats (`--current`), archetype grouping (colors + main Unit), meta table with STALE / LOW CONFIDENCE flags |

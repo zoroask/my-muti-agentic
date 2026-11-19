@@ -18,6 +18,10 @@ Sensitivity: score change when one copy of a card is replaced by a blank card (v
 Commands are locked by default because the goldfish never casts them, and Pilots that link to a locked
 Unit are locked with it (--no-link-lock to turn off). Biases: the goldfish favours
 cheap cards and ignores effects and the opponent; treat the output as evidence for the Deck Analyst.
+--model effects scores each candidate by its win share in effect_sim.py games (card effects, a greedy
+opponent drawn from meta decklists by share, both seats) instead of the goldfish; add --vs / --top /
+--since to pick opponents. It is slower, so its defaults are --pool-size 15, --search-sims 40, --sims 600,
+and Commands are flex (they are cast in that model).
 Theory and limits: knowledge/gundam-gcg/deck-math.md
 """
 from __future__ import annotations
@@ -31,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
 import deck_check  # noqa: E402
 import deck_math  # noqa: E402
+import effect_sim  # noqa: E402
 
 DEFAULT_WEIGHTS = {"curve": 1.0, "spend": 1.0, "link": 1.0, "usage": 0.5}
 POOL_TYPES = ("UNIT", "PILOT", "BASE")
@@ -49,6 +54,8 @@ def parse_weights(spec: str | None) -> dict[str, float]:
 
 
 class Scorer:
+    cols = ["score", "curve", "spend", "link", "usage"]
+
     def __init__(self, cards, usage, weights, turns, link_turn, on_play, skip_first_draw, keep_lv, res_size):
         self.cards, self.usage, self.w = cards, usage, weights
         self.turns, self.link_turn = turns, min(link_turn or turns, turns)
@@ -83,6 +90,36 @@ class Scorer:
                 "spend": round(sum(sum(g["spent"]) / sum(g["avail"]) for g in games) / n, 4),
                 "link": round(sum(g["link_by"][self.link_turn - 1] for g in games) / n, 4) if has_link else 0.0,
                 "usage": round(self.usage_term(main), 4)}
+
+
+class EffectScorer:
+    """Score = share of games won (draw = 0.5) in effect_sim.py vs meta decklists, both seats.
+
+    Same interface as Scorer: `rand` is a deck_math.shuffles() list; only its length and identity are
+    used, so every candidate deck plays the same seeds, opponents and seats (paired comparison)."""
+    cols = ["score", "first", "second"]
+
+    def __init__(self, cards, pools):
+        self.cards, self.pools = cards, pools
+
+    @staticmethod
+    def _base(rand) -> int:
+        first = rand[0][0] if rand and rand[0] else [0]
+        return sum((i + 1) * v for i, v in enumerate(list(first)[:8])) + len(rand)
+
+    def per_game(self, main: dict, rand) -> list[float]:
+        deck, base = effect_sim.expand(main), self._base(rand)
+        return [effect_sim.play_one(deck, self.pools, self.cards, effect_sim.game_seed(base, i), i % 2 == 0)[1]
+                for i in range(len(rand))]
+
+    def score(self, main: dict, rand) -> float:
+        s = self.per_game(main, rand)
+        return sum(s) / len(s)
+
+    def breakdown(self, main: dict, rand) -> dict:
+        s = self.per_game(main, rand)
+        first, second = s[0::2], s[1::2]
+        return {"first": round(sum(first) / max(1, len(first)), 4), "second": round(sum(second) / max(1, len(second)), 4)}
 
 
 def deck_colors(main: dict, cards: dict) -> set[str]:
@@ -191,15 +228,20 @@ def main() -> int:
     ap.add_argument("--second", action="store_true")
     ap.add_argument("--skip-first-draw", action="store_true", help="unverified rule; see deck_math.py")
     ap.add_argument("--pool", choices=["usage", "colors"], default="usage")
-    ap.add_argument("--pool-size", type=int, default=25)
+    ap.add_argument("--pool-size", type=int, help="default 25 (goldfish) / 15 (effects)")
+    ap.add_argument("--model", choices=["goldfish", "effects"], default="goldfish",
+                    help="effects: score = win share in effect_sim.py games vs meta decklists (slow)")
+    ap.add_argument("--vs", action="append", help="effects model: archetype prefix to play against (repeatable)")
+    ap.add_argument("--top", type=int, default=2, help="effects model with no --vs: the N largest archetypes")
+    ap.add_argument("--since", help="effects model: decklists from this date (default: latest set release)")
     ap.add_argument("--weights")
     ap.add_argument("--turns", type=int, default=6)
     ap.add_argument("--link-turn", type=int, help="count links formed by this turn (default: --turns)")
     ap.add_argument("--no-link-lock", action="store_true", help="do not auto-lock Pilots that link to locked Units")
     ap.add_argument("--keep-lv", type=int, default=3)
     ap.add_argument("--max-swaps", type=int, default=3)
-    ap.add_argument("--search-sims", type=int, default=200)
-    ap.add_argument("--sims", type=int, default=3000, help="games for the final check and sensitivity")
+    ap.add_argument("--search-sims", type=int, help="default 200 (goldfish) / 40 (effects)")
+    ap.add_argument("--sims", type=int, help="games for the final check and sensitivity; default 3000 / 600")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--min-gain", type=float, default=0.002)
     ap.add_argument("--no-sensitivity", action="store_true")
@@ -219,8 +261,22 @@ def main() -> int:
     usage_data = common.load_usage()
     usage = usage_data.get("cards", {})
     weights = parse_weights(args.weights)
-    scorer = Scorer(cards, usage, weights, args.turns, args.link_turn, not args.second, args.skip_first_draw,
-                    args.keep_lv, fmt["deck"]["resource_size"])
+    effects = args.model == "effects"
+    args.pool_size = args.pool_size or (15 if effects else 25)
+    args.search_sims = args.search_sims or (40 if effects else 200)
+    args.sims = args.sims or (600 if effects else 3000)
+    pools = None
+    if effects:
+        since = args.since or fmt.get("latest_set", {}).get("release") or fmt.get("stale_before", "")
+        pools = effect_sim.opponent_pools(cards, args.vs, since, args.top)
+        if not pools:
+            print("No opponent decklists match; check --vs / --since", file=sys.stderr)
+            return 2
+        scorer = EffectScorer(cards, pools)
+        args.flex_commands = True  # Commands are cast in the effect model
+    else:
+        scorer = Scorer(cards, usage, weights, args.turns, args.link_turn, not args.second, args.skip_first_draw,
+                        args.keep_lv, fmt["deck"]["resource_size"])
     main_deck, resource = deck["main"], deck["resource"]
     locked = {x.strip().upper() for x in args.lock.split(",") if x.strip()}
     if not args.flex_commands:
@@ -233,8 +289,13 @@ def main() -> int:
                             args.search_sims, args.seed, args.min_gain, frozenset(locked))
     check = deck_math.shuffles(args.sims, sum(main_deck.values()), args.seed + 1000)
     delta = paired_delta(scorer, main_deck, final, check)
-    out = {"deck": str(path), "weights": weights, "on_play": not args.second, "locked": sorted(locked),
-           "auto_locked": sorted(auto_locked), "link_turn": scorer.link_turn,
+    out = {"deck": str(path), "model": args.model, "weights": None if effects else weights,
+           "on_play": None if effects else not args.second, "locked": sorted(locked),
+           "auto_locked": sorted(auto_locked), "link_turn": getattr(scorer, "link_turn", None),
+           "opponents": ({k: {"share": round(v["share"], 3), "lists": len(v["decks"]),
+                              "coverage": round(sum(effect_sim.coverage(d, cards) for d in v["decks"]) / len(v["decks"]), 3)}
+                          for k, v in pools.items()} if effects else None),
+           "coverage_deck": round(effect_sim.coverage(effect_sim.expand(main_deck), cards), 3) if effects else None,
            "flex": flex, "pool_size": len(pool), "usage_lists": usage_data.get("meta", {}).get("decklists"),
            "baseline": {"score": round(scorer.score(main_deck, check), 4), **scorer.breakdown(main_deck, check)},
            "final": {"score": round(scorer.score(final, check), 4), **scorer.breakdown(final, check)},
@@ -247,13 +308,21 @@ def main() -> int:
         print(json.dumps(out, indent=2, ensure_ascii=False))
         return 0
     name = lambda no: f"{no} {cards.get(no, {}).get('name', '?')}"  # noqa: E731
-    print(f"Deck: {path} | going {'first' if not args.second else 'second'} | weights "
-          + ", ".join(f"{k}={v:g}" for k, v in weights.items()))
-    print(f"Locked: {', '.join(sorted(locked)) or '-'} | flex cards: {len(flex)} | candidate pool: {len(pool)} "
-          f"| usage prior from {out['usage_lists']} lists | links counted by turn {scorer.link_turn}")
+    if effects:
+        print(f"Deck: {path} | model: effects (effect_sim.py, both seats, opponents by meta share) "
+              f"| effect coverage of your deck {out['coverage_deck']:.0%}")
+        for k, v in out["opponents"].items():
+            print(f"  vs {k}: share {v['share']:.0%}, {v['lists']} lists, effect coverage {v['coverage']:.0%}")
+        print(f"Locked: {', '.join(sorted(locked)) or '-'} | flex cards: {len(flex)} | candidate pool: {len(pool)} "
+              f"| search {args.search_sims} games per candidate")
+    else:
+        print(f"Deck: {path} | going {'first' if not args.second else 'second'} | weights "
+              + ", ".join(f"{k}={v:g}" for k, v in weights.items()))
+        print(f"Locked: {', '.join(sorted(locked)) or '-'} | flex cards: {len(flex)} | candidate pool: {len(pool)} "
+              f"| usage prior from {out['usage_lists']} lists | links counted by turn {scorer.link_turn}")
     if auto_locked:
         print(f"Auto-locked link Pilots: {', '.join(name(no) for no in sorted(auto_locked))}")
-    cols = ["score", "curve", "spend", "link", "usage"]
+    cols = scorer.cols
     print(common.table([{"deck": "current", **out["baseline"]}, {"deck": "proposed", **out["final"]}], ["deck"] + cols))
     if steps:
         print("\nProposed swaps (search gain on the search shuffles):")
@@ -270,8 +339,12 @@ def main() -> int:
         rows = [{**r, "ci": f"{r['ci'][0]:+.4f}..{r['ci'][1]:+.4f}", "locked": "Y" if r["no"] in locked else ""}
                 for r in out["sensitivity"]]
         print(common.table(rows, ["no", "name", "type", "copies", "value_of_copy", "ci", "locked"]))
-    print("\nModel limits: no opponent, no card effects, Commands never cast. Check every swap with live card text"
-          " (fetch_card.py) and the meta before changing the deck.")
+    if effects:
+        print("\nModel limits: greedy AI on both sides; cards outside the effect coverage play with stats and keywords "
+              "only; open assumptions: " + "; ".join(effect_sim.ASSUMPTIONS) + ". Score = win share, not a real win rate.")
+    else:
+        print("\nModel limits: no opponent, no card effects, Commands never cast. Check every swap with live card text"
+              " (fetch_card.py) and the meta before changing the deck.")
     return 0
 
 

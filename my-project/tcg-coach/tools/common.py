@@ -187,7 +187,8 @@ def _first(pattern: str, page: str) -> str:
 
 def _num(s: str):
     s = (s or "").strip()
-    return int(s) if re.fullmatch(r"-?\d+", s) else None
+    # Pilot pages show their AP/HP as signed modifiers ("+2"); keep them as ints.
+    return int(s) if re.fullmatch(r"[-+]?\d+", s) else None
 
 
 TRIGGER_RE = re.compile(r"【([^】]+)】")
