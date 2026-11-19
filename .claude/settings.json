@@ -40,5 +40,8 @@
         ]
       }
     ]
+  },
+  "enabledPlugins": {
+    "data-analysis-and-quality-plugin@zoroask-my-muti-agentic": true
   }
 }
