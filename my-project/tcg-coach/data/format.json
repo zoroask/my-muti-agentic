@@ -31,7 +31,7 @@
   "banlist": {
     "source_url": "https://www.gundam-gcg.com/en/news/01_279.html",
     "dated": "2026-09-25",
-    "checked_on": "2026-10-18",
+    "checked_on": "2026-12-08",
     "banned": ["GD01-020"],
     "restricted": {"ST02-016": 2},
     "banned_pairs": [["ST01-010", "ST05-010"], ["GD01-008", "GD05-015"]],
