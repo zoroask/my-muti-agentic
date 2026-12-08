@@ -292,6 +292,14 @@ class TestCollectMeta(unittest.TestCase):
         self.assertEqual((rows[0]["date"], rows[0]["players"], rows[0]["label"]), ("2026-10-17", "32", "BR Test"))
         self.assertNotIn("SECRET", json.dumps(rows))
 
+    def test_latest_set_defaults(self):
+        self.assertEqual(collect_meta.latest_set_defaults({"latest_set": {"code": "GD06", "name": "Stardust Trails"}}),
+                         ("GD06", "gundam-cg-decks-gd-06-stardust-trails"))
+        self.assertEqual(collect_meta.latest_set_defaults({"latest_set": {"code": "gd05", "name": "Freedom Ascension"}}),
+                         ("GD05", "gundam-cg-decks-gd-05-freedom-ascension"))
+        with self.assertRaises(SystemExit):
+            collect_meta.latest_set_defaults({"latest_set": {"code": "", "name": "X"}})
+
     def test_since_date_per_source(self):
         with TempKB():
             self.assertEqual(collect_meta.since_date("egman"), "")  # nothing stored yet: read everything

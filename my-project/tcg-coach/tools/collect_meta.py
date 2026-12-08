@@ -1,9 +1,11 @@
 """Collect tournament decklists from the approved results sources (deterministic, no LLM).
 
 Usage:
-  python tools/collect_meta.py --source egman   [--set-group GD05]
-  python tools/collect_meta.py --source topdecks [--page gundam-cg-decks-gd-05-freedom-ascension]
+  python tools/collect_meta.py --source egman   [--set-group GD06]
+  python tools/collect_meta.py --source topdecks [--page gundam-cg-decks-gd-06-stardust-trails]
   python tools/collect_meta.py --source all
+With no --set-group / --page, both come from data/format.json "latest_set" (code + name), so a new set
+only needs format.json updated.
 Approved sources (named by the user, robots.txt checked 2026-10-19):
   egman    - https://deckbuilder.egmanevents.com/gundam/tournaments  (reads its /api/tournaments/gundam data, one request)
   topdecks - https://tcgtopdecks-hq.com/gundamcardgame-decks/          (reads one set page, one request)
@@ -34,6 +36,20 @@ LOOKBACK_DAYS = 14  # results sites post late, so re-read this many days before 
 
 def slug(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")[:40]
+
+
+def latest_set_defaults(fmt: dict | None = None) -> tuple[str, str]:
+    """(Egman set group, TopDecks HQ page slug) for format.json latest_set, e.g. GD06 'Stardust Trails' ->
+    ('GD06', 'gundam-cg-decks-gd-06-stardust-trails'). Raises if latest_set is missing, so a stale
+    hard-coded set is never used silently."""
+    latest = (fmt if fmt is not None else common.load_format()).get("latest_set") or {}
+    code, name = (latest.get("code") or "").strip(), (latest.get("name") or "").strip()
+    if not re.fullmatch(r"[A-Za-z]+\d+", code) or not name:
+        raise SystemExit("data/format.json latest_set needs 'code' (e.g. GD06) and 'name'; "
+                         "or pass --set-group and --page")
+    letters, digits = re.fullmatch(r"([A-Za-z]+)(\d+)", code).groups()
+    page = f"gundam-cg-decks-{letters.lower()}-{digits}-" + re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    return code.upper(), page
 
 
 _EXISTING: set | None = None
@@ -155,10 +171,16 @@ def main() -> int:
     common.utf8_stdout()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--source", choices=["egman", "topdecks", "all"], required=True)
-    ap.add_argument("--set-group", default="GD05", help="Egman set group (format), e.g. GD05; '' for all")
-    ap.add_argument("--page", default="gundam-cg-decks-gd-05-freedom-ascension", help="TopDecks HQ set page slug")
+    ap.add_argument("--set-group", default=None,
+                    help="Egman set group (format), e.g. GD06; '' for all (default: format.json latest_set)")
+    ap.add_argument("--page", default=None, help="TopDecks HQ set page slug (default: from format.json latest_set)")
     ap.add_argument("--all-dates", action="store_true", help="read every row, not only rows near the newest stored list")
     args = ap.parse_args()
+    if args.set_group is None or args.page is None:
+        group, page = latest_set_defaults()
+        args.set_group = group if args.set_group is None else args.set_group
+        args.page = page if args.page is None else args.page
+    print(f"Set: Egman set group '{args.set_group or 'all'}' | TopDecks page '{args.page}'")
     for prefix, label, collect, arg in (("egman", "Egman", collect_egman, args.set_group),
                                         ("topdecks", "TopDecks HQ", collect_topdecks, args.page)):
         if args.source in (prefix, "all"):
