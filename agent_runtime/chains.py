@@ -128,7 +128,7 @@ DESIGN = Chain(
     name="design",
     description="Design Lead phases A -> B -> C1 -> C2, one phase per reply.",
     max_passes=1,
-    max_rounds=8,
+    max_rounds=12,
     final_gate="Approve DESIGN.md (Status: Draft -> Approved) and write the demo",
     steps=(
         Step(

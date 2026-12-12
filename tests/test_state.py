@@ -185,6 +185,24 @@ class AuditChainTests(unittest.TestCase):
                 run.record(self.chain, "Architect Advisor", reply)
                 self.assertEqual(run.status, BLOCKED)
 
+    def test_blocked_reasons_that_start_with_no_or_none_still_stop(self):
+        for reply in (
+            "BLOCKED - no access to the file",
+            "BLOCKED - none of the files exist",
+            "BLOCKED: false positive in the data",
+        ):
+            with self.subTest(reply=reply):
+                run = state.start(self.chain, "task", self.runs_dir)
+                run.record(self.chain, "Architect Advisor", reply)
+                self.assertEqual(run.status, BLOCKED)
+
+    def test_blocked_status_words_alone_are_not_a_stop(self):
+        for reply in ("BLOCKED: none", "BLOCKED: no", "BLOCKED: n/a", "BLOCKED - false"):
+            with self.subTest(reply=reply):
+                run = state.start(self.chain, "task", self.runs_dir)
+                run.record(self.chain, "Architect Advisor", reply)
+                self.assertEqual(run.status, RUNNING)
+
     def test_blocked_none_in_a_state_block_is_not_a_stop(self):
         self.run.record(self.chain, "Architect Advisor", "STATE\nBLOCKED: none\nNext: apply")
         self.assertEqual(self.run.status, RUNNING)

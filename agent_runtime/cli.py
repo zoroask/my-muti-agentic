@@ -337,6 +337,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # A Windows console often defaults to a legacy code page; a Thai task or
+    # report would crash the print. Streams without `reconfigure` (a test
+    # buffer) are left alone.
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure:
+            reconfigure(encoding="utf-8", errors="replace")
     args = build_parser().parse_args(argv)
     if args.runs_dir is None:
         args.runs_dir = default_runs_dir()

@@ -17,7 +17,7 @@ offline demo, via the Design Lead. $ARGUMENTS is the idea or requirement.
    If `DESIGN.md` already exists there, ask whether to overwrite it with a new
    Draft or pick another name; grant write access only after the answer.
 3. Start the run: `python -m agent_runtime start design "<idea>"`. The runtime
-   owns the phase order (A → B → C1 → C2), the 8-round cap and the final gate;
+   owns the phase order (A → B → C1 → C2), the 12-round cap and the final gate;
    follow its `STATUS` as `/run-agents` step 6 describes. Invoke the Design
    Lead with the `PROMPT` block plus the line "Write access granted:
    my-project/<subproject>/DESIGN.md only, as Status: Draft". After every

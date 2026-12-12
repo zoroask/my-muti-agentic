@@ -14,10 +14,13 @@ spelled `Git`, `git.exe` or `C:\\Program Files\\Git\\cmd\\git.exe`, and global
 options (`git -C . add -f .env`) or a bundled flag (`-fA`) sit between the
 words a regex would look for.
 
-Known limits: git aliases, a variable that holds git (`$g add -f`) and
-`g=git; $g commit` are not seen. This guard is a speed bump, not containment.
-It also blocks a commit message that itself spells a force-add of a .env file,
-which is the safe direction.
+Known limits: git aliases you define yourself, a variable that holds git
+(`$g add -f`), `g=git; $g commit` and `git update-index --add` are not seen.
+This guard is a speed bump, not containment. It also over-blocks in the safe
+direction: any quoted text that holds a space and the word git is read as a
+command (a commit message that spells a force-add of a .env file, or
+`git log --grep "git commit"` while a .env is staged), and every backtick is
+treated as a subshell separator, including a PowerShell escape backtick.
 """
 import sys
 import json
@@ -188,7 +191,7 @@ def main():
         return
 
     for subcommand, arguments in git_calls(command):
-        if subcommand == "add":
+        if subcommand in ("add", "stage"):  # `git stage` is a built-in alias of `git add`
             check_add(arguments, command)
         elif subcommand in ("commit", "push"):
             offenders = staged_env_files()

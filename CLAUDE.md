@@ -27,7 +27,7 @@ A Claude Code configuration library for designing and prototyping multi-agent sy
 Run the Python audit only after a system change: edits to `.claude/` (agents, skills, commands, hooks, settings), `agent_runtime/`, or `CLAUDE.md`. Skip it for chat-only work, memory, and `my-project/` content.
 Project hooks are configured in `.claude/settings.json`.
 - **PreToolUse (Write/Edit/Read/NotebookEdit/Glob/Grep/Bash/PowerShell)**: `path_guard.py` — blocks paths outside `D:\my-muti-agentic\` (the memory directory is also allowed). Checks `file_path`, `notebook_path`, `path`, `glob`, the `pattern` of Glob and batch-edit targets. For Bash/PowerShell it catches only *literal* absolute paths — a variable or a `cd` defeats it, so treat that part as a speed bump, not containment.
-- **PreToolUse (Bash/PowerShell)**: `env_guard.py` — blocks git commands that would force-add, commit, or push a `.env`-style file, including a force-add of a directory that would sweep one in. Fails closed if git cannot be queried.
+- **PreToolUse (Bash/PowerShell)**: `env_guard.py` — blocks git commands that would force-add, commit, or push a `.env`-style file, including a force-add of a directory that would sweep one in. Fails closed if git cannot be queried. A speed bump: it does not see git aliases, a variable that holds git or `git update-index --add`, and it over-blocks quoted text that spells a git command.
 - **PostToolUse (Write/Edit .py files)**: `syntax_check.py` — catches Python syntax errors immediately
 - See `.claude/settings.json` and `.claude/hooks/` for details
 

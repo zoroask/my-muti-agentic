@@ -98,6 +98,25 @@ class PathGuardTests(unittest.TestCase):
         code, _ = self.run_hook({"file_path": swapped})
         self.assertEqual(code, ALLOWED)
 
+    def test_artifact_tool_paths_are_checked(self):
+        outside = r"C:\outside-area\secret.html"
+        for tool_input in (
+            {"file_path": outside},
+            {"file_paths": [outside]},
+            {"files": {"page.css": outside}},
+            {"files": {"page.css": {"from": outside}}},
+            {"files": [{"path": outside}]},
+            {"file_path": "page.html", "out_dir": outside},
+        ):
+            with self.subTest(tool_input=tool_input):
+                code, _ = self.run_hook(tool_input)
+                self.assertEqual(code, BLOCKED)
+
+    def test_artifact_tool_paths_inside_the_project_are_allowed(self):
+        inside = str(self.project_root / "demo.html")
+        code, _ = self.run_hook({"file_path": inside, "files": {"a.css": inside}, "file_paths": [inside]})
+        self.assertEqual(code, ALLOWED)
+
     def test_paths_that_expand_elsewhere_are_blocked(self):
         for path in (
             "~/notes.txt", "~", r"~\notes.txt", "$HOME/notes.txt", "${HOME}/x",

@@ -62,7 +62,7 @@ class CliTests(unittest.TestCase):
 
     def test_list_shows_the_round_cap_and_repeat_steps(self):
         _, output = run("list", runs_dir=self.runs_dir)
-        self.assertIn("MAX_ROUNDS=8", output)
+        self.assertIn("MAX_ROUNDS=12", output)
         self.assertIn("repeat until: PHASE DONE", output)
 
     def test_record_advances_to_the_next_agent(self):
@@ -149,3 +149,20 @@ class CliTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ConsoleEncodingTests(unittest.TestCase):
+    def test_thai_task_does_not_crash_a_legacy_code_page(self):
+        import os
+        import subprocess
+        import sys
+
+        with tempfile.TemporaryDirectory() as runs_dir:
+            result = subprocess.run(
+                [sys.executable, "-m", "agent_runtime", "--runs-dir", runs_dir,
+                 "start", "audit", "ตรวจภาษาไทย"],
+                capture_output=True, env={**os.environ, "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"},
+                cwd=str(Path(__file__).resolve().parent.parent), timeout=60,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8", "replace"))
+        self.assertIn("ตรวจภาษาไทย", result.stdout.decode("utf-8"))

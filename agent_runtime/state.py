@@ -244,9 +244,11 @@ def has_marker(output: str, markers: tuple[str, ...]) -> bool:
     return False
 
 
-# `BLOCKED: none` in a STATE block is a status field, not a stop.
+# A line that is only a status field (`BLOCKED: none`, `BLOCKED: no`) is not a
+# stop. The lookahead ends at the end of the line, so a real reason that merely
+# starts with "no" ("BLOCKED - no access to the file") still stops the run.
 BLOCKED_LINE = re.compile(
-    r"^BLOCKED(?:\s*[-—–:](?!\s*(?:none|no|n/a|false)\b)\s*.*)?$", re.IGNORECASE
+    r"^BLOCKED(?:\s*[-—–:](?!\s*(?:none|no|n/a|false)\s*$)\s*.*)?$", re.IGNORECASE
 )
 EMPHASIS = re.compile(r"\*+|__+")  # markdown bold or italic markers
 

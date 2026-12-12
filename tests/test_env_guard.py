@@ -132,6 +132,12 @@ class EnvGuardTests(unittest.TestCase):
                 code, _ = run_hook(command, self.root)
                 self.assertEqual(code, BLOCKED)
 
+    def test_git_stage_alias_force_add_is_blocked(self):
+        for command in ("git stage -f .env", "git -C . stage --force .env", "GIT STAGE -fA .env"):
+            with self.subTest(command=command):
+                code, _ = run_hook(command, self.root)
+                self.assertEqual(code, BLOCKED)
+
     def test_commit_message_without_a_force_add_is_allowed(self):
         code, _ = run_hook('git commit -m "update docs"', self.root)
         self.assertEqual(code, ALLOWED)

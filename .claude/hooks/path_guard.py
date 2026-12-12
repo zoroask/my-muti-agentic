@@ -30,7 +30,7 @@ TEMP_ROOT = os.path.normpath(
 ALLOWED_ROOTS = (PROJECT_ROOT, MEMORY_ROOT, TEMP_ROOT)
 
 # Every field name a tool might carry a path in.
-PATH_FIELDS = ("file_path", "notebook_path", "path", "glob")
+PATH_FIELDS = ("file_path", "notebook_path", "path", "glob", "out_dir")
 # Glob's `pattern` is a path; Grep's `pattern` is a regex and must not be treated as one.
 GLOB_TOOLS = ("Glob",)
 
@@ -47,7 +47,9 @@ LITERAL_ABS = re.compile(
 )
 # A home shortcut or an environment variable. It expands somewhere this guard
 # cannot see, so it is not provably inside the project. A plain name such as
-# `~$notes.docx` (an Office lock file) is not one of these.
+# `~$notes.docx` (an Office lock file) is not one of these. A plain name that
+# starts with `$` and a letter, such as `$recycle.bin`, still reads as a
+# variable and is blocked: a known over-block.
 UNRESOLVED = re.compile(
     r"^\s*(?:~(?:$|[\\/])|\$env:|\$\{|\$[A-Za-z_]|%[A-Za-z_][A-Za-z0-9_]*%)",
     re.IGNORECASE,
@@ -125,6 +127,24 @@ def candidate_paths(tool_input, tool_name=None):
                 value = edit.get("file_path")
                 if isinstance(value, str) and value.strip():
                     found.append(value)
+
+    # The Artifact tool publishes local files: a list of paths, and a map of
+    # published path -> source (a string, or an object with a `from` path).
+    file_paths = tool_input.get("file_paths")
+    if isinstance(file_paths, list):
+        found.extend(v for v in file_paths if isinstance(v, str) and v.strip())
+    files = tool_input.get("files")
+    if isinstance(files, dict):
+        for source in files.values():
+            if isinstance(source, dict):
+                source = source.get("from")
+            if isinstance(source, str) and source.strip():
+                found.append(source)
+    elif isinstance(files, list):
+        for item in files:
+            source = item.get("path") if isinstance(item, dict) else item
+            if isinstance(source, str) and source.strip():
+                found.append(source)
     return found
 
 
