@@ -10,3 +10,7 @@
   Why: has_marker stripped both ends but has_blocked only the left, so a bold BLOCKED line was missed · Approved by user
 - 2026-12-12 · Command guards · Add `-c` and `/c` wrappers, subshells (`$(...)`, backticks) and line continuations to every command-guard probe list.
   Why: nested shell strings and continuations defeated the token-based env_guard · Approved by user
+- 2026-12-12 · Status-value regexes · Anchor a "skip this status value" lookahead to the end of the line, and test it with sentences that start with the skipped word.
+  Why: a wide lookahead let `BLOCKED - no access to file` through, so the run continued · Approved by user
+- 2026-12-12 · Verb guards · When a guard matches a subcommand, list its aliases too (the stage alias of add).
+  Why: the stage alias with a force flag passed env_guard because only add was checked · Approved by user

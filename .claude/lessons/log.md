@@ -10,3 +10,7 @@ One row per lesson candidate, newest last. Written by the main session in core-p
 | 2026-12-12 | pa-right-hand-audit-testing-main-agent | approved | A Bash command that contains a literal blocked string is blocked by the guard itself; write the probe script with the Write tool and run it by path. |
 | 2026-12-12 | pa-right-hand-audit-testing-main-agent | approved | When a helper copies another helper's line matching, probe the same decoration variants (`**X**`, `> X`, `X.`) on both. |
 | 2026-12-12 | pa-right-hand-audit-testing-main-agent | approved | Add `-c` and `/c` wrappers, subshells (`$(...)`, backticks) and line continuations to every command-guard probe list. |
+| 2026-12-12 | design-lead-sub-agent | approved | Check the 3-day item limit while writing the Start -> Goal list, not at schedule time. |
+| 2026-12-12 | design-lead-sub-agent | approved | When a cap forces merged UI rounds, list every skipped item as a default in the spec, never drop it silently. |
+| 2026-12-12 | pa-right-hand-audit-testing-main-agent | approved | Anchor a "skip this status value" lookahead to the end of the line, and test it with sentences that start with the skipped word. |
+| 2026-12-12 | pa-right-hand-audit-testing-main-agent | approved | When a guard matches a subcommand, list its aliases too (the stage alias of add). |
