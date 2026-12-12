@@ -8,27 +8,33 @@ session slipped past this hook without anyone noticing.
 
 Every git call here fails closed: if we cannot prove no secret is at risk, we
 block rather than assume the best.
+
+The command is read as tokens, not matched with one regex per verb: git may be
+spelled `Git`, `git.exe` or `C:\\Program Files\\Git\\cmd\\git.exe`, and global
+options (`git -C . add -f .env`) or a bundled flag (`-fA`) sit between the
+words a regex would look for.
+
+Known limits: git aliases, a variable that holds git (`$g add -f`) and
+`g=git; $g commit` are not seen. This guard is a speed bump, not containment.
+It also blocks a commit message that itself spells a force-add of a .env file,
+which is the safe direction.
 """
 import sys
 import json
 import re
 import os
+import shlex
 import subprocess
 
 # ENV_GUARD_ROOT lets the tests point the guard at a scratch repo.
 PROJECT_ROOT = os.path.normpath(os.environ.get("ENV_GUARD_ROOT", "D:/my-muti-agentic"))
 
-# A force-add that names a .env outright.
-FORCE_ADD_ENV = re.compile(
-    r"git\s+add\b.*(-f\b|--force\b).*\.env\S*|git\s+add\b.*\.env\S*.*(-f\b|--force\b)"
-)
-# A force-add of a directory or glob names no .env but sweeps one in anyway:
-# `git add -f .` defeats .gitignore. The lookahead stays inside one command
-# segment so an unrelated --force later in a chain does not trigger it.
-FORCE_ADD_ANY = re.compile(r"\bgit\s+add\b(?=[^;&|]*(?:\s-f\b|\s--force\b))")
-# Global options may sit between `git` and the verb (`git -C . commit`), so the
-# verb is searched for within the same command segment.
-COMMIT_OR_PUSH = re.compile(r"\bgit\b[^;&|]*?\b(commit|push)\b")
+# Commands are cut into segments at these separators, so a `--force` that
+# belongs to another command in a chain does not count.
+SEGMENT_SPLIT = re.compile(r"&&|\|\||[;&|\n]")
+GIT_NAMES = {"git", "git.exe"}
+# Global git options that consume the next token as their value.
+OPTIONS_WITH_VALUE = {"-c", "-C", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
 
 
 def block(message):
@@ -43,6 +49,53 @@ def is_env_file(path):
     if name.startswith(".env.") and name != ".env.example":
         return True
     return False
+
+
+def names_env_file(argument):
+    """True when a command argument names a .env-style file, glob included."""
+    name = os.path.basename(argument.strip().replace("\\", "/"))
+    return name.startswith(".env") and name != ".env.example"
+
+
+def split_tokens(segment):
+    try:
+        raw = shlex.split(segment, posix=False)
+    except ValueError:
+        raw = segment.split()
+    return [token.strip("\"'") for token in raw if token.strip("\"'")]
+
+
+def normalise(command):
+    """Join line continuations and turn subshells into their own segments."""
+    command = re.sub(r"`\r?\n|\\\r?\n", " ", command)
+    return command.replace("$(", ";").replace("`", ";")
+
+
+def git_calls(command):
+    """Yield (subcommand, arguments) for the git call in each command segment."""
+    for segment in SEGMENT_SPLIT.split(normalise(command)):
+        tokens = split_tokens(segment)
+        for token in tokens:
+            # A quoted nested shell string (`cmd /c "git add -f .env"`) is one
+            # token; read what is inside it as a command of its own.
+            if " " in token and "git" in token.lower():
+                yield from git_calls(token)
+        for index, token in enumerate(tokens):
+            if os.path.basename(token.replace("\\", "/")).lower() not in GIT_NAMES:
+                continue
+            cursor = index + 1
+            while cursor < len(tokens) and tokens[cursor].startswith("-"):
+                cursor += 2 if tokens[cursor] in OPTIONS_WITH_VALUE else 1
+            if cursor < len(tokens):
+                yield tokens[cursor].lower(), tokens[cursor + 1:]
+            break
+
+
+def is_force_flag(token):
+    """--force, or a short flag bundle holding f (-f, -fA, -Af)."""
+    if token.startswith("--f") and "--force".startswith(token):
+        return True  # git accepts any unambiguous abbreviation: --f, --fo, --forc
+    return token.startswith("-") and not token.startswith("--") and "f" in token[1:]
 
 
 def git(*args):
@@ -81,40 +134,70 @@ def ignored_env_files():
     return found
 
 
-def main():
-    try:
-        data = json.load(sys.stdin)
-    except Exception:
+def check_add(arguments, command):
+    flags = []
+    paths = []
+    options_ended = False
+    for argument in arguments:
+        if not options_ended and argument == "--":
+            options_ended = True
+        elif not options_ended and argument.startswith("-"):
+            flags.append(argument)
+        else:
+            paths.append(argument)
+    if not any(is_force_flag(flag) for flag in flags):
         return
 
-    command = data.get("tool_input", {}).get("command", "")
-    if not command or "git" not in command:
-        return
-
-    if FORCE_ADD_ENV.search(command):
+    if any(names_env_file(path) for path in paths):
         block(
             "this force-adds a .env file, which is gitignored on purpose.\n"
             f"  Command: {command}"
         )
+    # A force-add of a directory or glob names no .env but sweeps one in anyway:
+    # `git add -f .` defeats .gitignore.
+    offenders = ignored_env_files()
+    if offenders:
+        block(
+            "this is a force-add, which defeats .gitignore, and these secret "
+            "files would be swept in:\n"
+            + "\n".join(f"  {f}" for f in offenders)
+            + "\n  Add the specific paths you want instead of forcing."
+        )
 
-    if FORCE_ADD_ANY.search(command):
-        offenders = ignored_env_files()
-        if offenders:
-            block(
-                "this is a force-add, which defeats .gitignore, and these secret "
-                "files would be swept in:\n"
-                + "\n".join(f"  {f}" for f in offenders)
-                + "\n  Add the specific paths you want instead of forcing."
-            )
 
-    if COMMIT_OR_PUSH.search(command):
-        offenders = staged_env_files()
-        if offenders:
-            block(
-                ".env file(s) are staged and would be committed/pushed:\n"
-                + "\n".join(f"  {f}" for f in offenders)
-                + "\n  Run 'git reset HEAD <file>' to unstage before committing."
-            )
+def main():
+    try:
+        sys.stdin.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
+    try:
+        data = json.load(sys.stdin)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        block("cannot parse stdin; failing closed.")
+
+    if not isinstance(data, dict):
+        block("stdin is not a JSON object; failing closed.")
+
+    tool_input = data.get("tool_input")
+    if not isinstance(tool_input, dict):
+        block("tool_input is not a JSON object; failing closed.")
+    command = tool_input.get("command", "")
+    if command and not isinstance(command, str):
+        block("command is not a string; failing closed.")
+    if not command or "git" not in command.lower():
+        return
+
+    for subcommand, arguments in git_calls(command):
+        if subcommand == "add":
+            check_add(arguments, command)
+        elif subcommand in ("commit", "push"):
+            offenders = staged_env_files()
+            if offenders:
+                block(
+                    ".env file(s) are staged and would be committed/pushed:\n"
+                    + "\n".join(f"  {f}" for f in offenders)
+                    + "\n  Run 'git reset HEAD <file>' to unstage before committing."
+                )
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@ free-text shell script. See shell_paths() for exactly how far that goes.
 """
 import sys
 import json
+import ntpath
 import os
 import re
 
@@ -35,7 +36,26 @@ GLOB_TOOLS = ("Glob",)
 
 # A literal drive-letter or UNC path. The lookbehind keeps it from matching
 # inside a longer token: without it, HKCU:\Software matches on "U:\Software".
-LITERAL_ABS = re.compile(r"(?<![A-Za-z0-9_])(?:[A-Za-z]:[\\/]|\\\\)[^\s\"'<>|;,)]+")
+#
+# A UNC path needs a host of 2+ name characters and a separator, so regex
+# escapes in inline scripts (a doubled backslash before "(", "d+", "[") are not
+# read as paths. An optional Win32 device prefix (\\?\ or \\.\) is matched here
+# and stripped in is_allowed().
+LITERAL_ABS = re.compile(
+    r"(?<![A-Za-z0-9_])(?:\\\\[?.]\\|[A-Za-z]:[\\/]|\\\\[A-Za-z0-9._$-]{2,}[\\/])"
+    r"[^\s\"'<>|;,)]+"
+)
+# A home shortcut or an environment variable. It expands somewhere this guard
+# cannot see, so it is not provably inside the project. A plain name such as
+# `~$notes.docx` (an Office lock file) is not one of these.
+UNRESOLVED = re.compile(
+    r"^\s*(?:~(?:$|[\\/])|\$env:|\$\{|\$[A-Za-z_]|%[A-Za-z_][A-Za-z0-9_]*%)",
+    re.IGNORECASE,
+)
+# A Windows drive or UNC path, recognised on any OS.
+WINDOWS_ABS = re.compile(r"^(?:[A-Za-z]:[\\/]|\\\\)")
+# \\?\C:\x means C:\x, and \\?\UNC\host\share means \\host\share.
+DEVICE_PREFIX = re.compile(r"^\\\\[?.]\\(UNC\\)?", re.IGNORECASE)
 
 
 def block(path, reason):
@@ -52,14 +72,38 @@ def is_allowed(path):
     """True when path resolves inside an allowed root.
 
     A relative path is resolved against the project, so `../secrets` is caught
-    rather than quietly accepted.
+    rather than quietly accepted. A Win32 device prefix is stripped first.
     """
+    if UNRESOLVED.match(path):
+        # A home shortcut or an environment variable: it expands to somewhere
+        # this guard cannot see, so it is not provably inside the project.
+        return False
+    stripped = DEVICE_PREFIX.sub(lambda m: "\\\\" if m.group(1) else "", path)
+    if stripped != path and not WINDOWS_ABS.match(stripped):
+        # A device path that is not a drive or UNC path (GLOBALROOT, pipe,
+        # Volume{..}). Stripping its prefix would make it look relative.
+        return False
+    path = stripped
+    if WINDOWS_ABS.match(path) and os.name != "nt":
+        # A drive or UNC path is absolute on Windows but looks relative to
+        # POSIX, where it would resolve inside the project. Compare it as a
+        # Windows path so it only matches a Windows root.
+        resolved = ntpath.normcase(ntpath.normpath(path))
+        return any(
+            resolved == ntpath.normcase(ntpath.normpath(root))
+            or resolved.startswith(ntpath.normcase(ntpath.normpath(root)) + "\\")
+            for root in ALLOWED_ROOTS
+        )
     if os.path.isabs(path):
         resolved = os.path.normpath(path)
     else:
         resolved = os.path.normpath(os.path.join(PROJECT_ROOT, path))
+    # Windows paths are case-insensitive: a lowercase and an uppercase drive
+    # letter name the same place.
+    resolved = os.path.normcase(resolved)
     return any(
-        resolved == root or resolved.startswith(root + os.sep)
+        resolved == os.path.normcase(root)
+        or resolved.startswith(os.path.normcase(root) + os.sep)
         for root in ALLOWED_ROOTS
     )
 
@@ -99,13 +143,20 @@ def shell_paths(command):
 
 def main():
     try:
-        data = json.load(sys.stdin)
+        sys.stdin.reconfigure(encoding="utf-8")
     except Exception:
-        return
+        pass
+    try:
+        data = json.load(sys.stdin)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        block("<stdin>", "cannot parse stdin - failing closed")
+
+    if not isinstance(data, dict):
+        block("<stdin>", "stdin is not a JSON object - failing closed")
 
     tool_input = data.get("tool_input")
     if not isinstance(tool_input, dict):
-        return
+        block("<stdin>", "tool_input is not a JSON object - failing closed")
 
     for path in candidate_paths(tool_input, data.get("tool_name")):
         if not is_allowed(path):

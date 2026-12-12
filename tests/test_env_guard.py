@@ -66,13 +66,25 @@ class EnvGuardTests(unittest.TestCase):
         code, _ = run_hook("ls -la", self.root)
         self.assertEqual(code, ALLOWED)
 
-    def test_malformed_stdin_does_not_crash(self):
+    def test_malformed_stdin_fails_closed(self):
         code, _ = run_hook(None, self.root, raw_stdin="not json at all")
-        self.assertEqual(code, ALLOWED)
+        self.assertEqual(code, BLOCKED)
 
-    def test_empty_stdin_does_not_crash(self):
+    def test_empty_stdin_fails_closed(self):
         code, _ = run_hook(None, self.root, raw_stdin="")
-        self.assertEqual(code, ALLOWED)
+        self.assertEqual(code, BLOCKED)
+
+    def test_tool_input_that_is_not_an_object_fails_closed(self):
+        code, _ = run_hook(None, self.root, raw_stdin='{"tool_input": "text"}')
+        self.assertEqual(code, BLOCKED)
+
+    def test_command_that_is_not_a_string_fails_closed(self):
+        code, _ = run_hook(None, self.root, raw_stdin='{"tool_input": {"command": ["git", "commit"]}}')
+        self.assertEqual(code, BLOCKED)
+
+    def test_non_object_stdin_fails_closed(self):
+        code, _ = run_hook(None, self.root, raw_stdin="[]")
+        self.assertEqual(code, BLOCKED)
 
     def test_ordinary_add_is_allowed(self):
         code, _ = run_hook("git add app.py", self.root)
@@ -88,6 +100,55 @@ class EnvGuardTests(unittest.TestCase):
         code, stderr = run_hook("git add -f .env", self.root)
         self.assertEqual(code, BLOCKED)
         self.assertIn("force-adds a .env", stderr)
+
+    def test_force_add_variants_are_blocked(self):
+        """Option, case and extension variants must not slip past the guard."""
+        for command in (
+            "git -C . add -f .env",
+            "git.exe add -f .env",
+            "git -c x=1 add --force .env",
+            "git add -fA .env",
+            "GIT add -f .env",
+            "Git add -f .env",
+            'git add -f ".env"',
+            "git add -f .env*",
+        ):
+            with self.subTest(command=command):
+                code, _ = run_hook(command, self.root)
+                self.assertEqual(code, BLOCKED)
+
+    def test_nested_shell_and_subshell_force_adds_are_blocked(self):
+        for command in (
+            'cmd /c "git add -f .env"',
+            "bash -c 'git add -f .env'",
+            'powershell -Command "git add -f .env"',
+            "echo $(git add -f .env)",
+            "echo `git add -f .env`",
+            "git add -f \\\n .env",
+            "git add -f `\n .env",
+            "git add --forc .env",
+        ):
+            with self.subTest(command=command):
+                code, _ = run_hook(command, self.root)
+                self.assertEqual(code, BLOCKED)
+
+    def test_commit_message_without_a_force_add_is_allowed(self):
+        code, _ = run_hook('git commit -m "update docs"', self.root)
+        self.assertEqual(code, ALLOWED)
+
+    def test_commit_variants_with_a_staged_env_are_blocked(self):
+        self.add_secret()
+        git(self.root, "add", "-f", ".env")
+        for command in ("Git commit -m x", "GIT PUSH origin main", "git.exe -C . commit -m x"):
+            with self.subTest(command=command):
+                code, _ = run_hook(command, self.root)
+                self.assertEqual(code, BLOCKED)
+
+    def test_harmless_git_and_look_alike_commands_are_allowed(self):
+        for command in ("git add -n app.py", "git -C . status", "echo git add -f", "git add app.py && ls --force"):
+            with self.subTest(command=command):
+                code, _ = run_hook(command, self.root)
+                self.assertEqual(code, ALLOWED)
 
     def test_force_adding_a_directory_that_hides_an_env_is_blocked(self):
         """`git add -f .` names no .env but defeats .gitignore anyway."""

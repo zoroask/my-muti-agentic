@@ -65,8 +65,61 @@ class PathGuardTests(unittest.TestCase):
         code, _ = self.run_hook({"pattern": "TODO", "output_mode": "content"})
         self.assertEqual(code, ALLOWED)
 
-    def test_malformed_stdin_does_not_crash(self):
+    def test_malformed_stdin_fails_closed(self):
         code, _ = self.run_hook(None, raw_stdin="not json")
+        self.assertEqual(code, BLOCKED)
+
+    def test_non_object_stdin_fails_closed(self):
+        code, _ = self.run_hook(None, raw_stdin="[]")
+        self.assertEqual(code, BLOCKED)
+
+    def test_device_prefix_outside_path_is_blocked(self):
+        code, _ = self.run_hook({"file_path": r"\\?\C:\outside-area\x.txt"})
+        self.assertEqual(code, BLOCKED)
+
+    def test_device_prefix_inside_the_project_is_allowed(self):
+        code, _ = self.run_hook({"file_path": "\\\\?\\" + str(self.project_root / "app.py")})
+        self.assertEqual(code, ALLOWED)
+
+    def test_device_paths_that_are_not_drive_or_unc_are_blocked(self):
+        for path in (r"\\?\GLOBALROOT\Device\x", r"\\.\pipe\x", r"\\?\Volume{1}\a"):
+            with self.subTest(path=path):
+                code, _ = self.run_hook({"file_path": path})
+                self.assertEqual(code, BLOCKED)
+
+    def test_device_unc_path_in_a_command_is_blocked(self):
+        code, _ = self.run_hook({"command": r"type \\?\UNC\srv\share\a"})
+        self.assertEqual(code, BLOCKED)
+
+    @unittest.skipUnless(os.name == "nt", "drive letters are case-insensitive on Windows")
+    def test_drive_letter_case_does_not_matter(self):
+        path = str(self.project_root / "app.py")
+        swapped = path[0].swapcase() + path[1:]
+        code, _ = self.run_hook({"file_path": swapped})
+        self.assertEqual(code, ALLOWED)
+
+    def test_paths_that_expand_elsewhere_are_blocked(self):
+        for path in (
+            "~/notes.txt", "~", r"~\notes.txt", "$HOME/notes.txt", "${HOME}/x",
+            "$env:USERPROFILE/x", r"%USERPROFILE%\notes.txt", "%TEMP%/x",
+        ):
+            with self.subTest(path=path):
+                code, _ = self.run_hook({"file_path": path})
+                self.assertEqual(code, BLOCKED)
+
+    def test_plain_names_that_start_with_a_tilde_are_allowed(self):
+        """An Office lock file such as ~$notes.docx is a name, not a shortcut."""
+        for tool_input in ({"file_path": "~$notes.docx"}, {"path": "~report.txt"}):
+            with self.subTest(tool_input=tool_input):
+                code, _ = self.run_hook(tool_input)
+                self.assertEqual(code, ALLOWED)
+
+    def test_tool_input_that_is_not_an_object_fails_closed(self):
+        code, _ = self.run_hook(None, raw_stdin='{"tool_input": "text"}')
+        self.assertEqual(code, BLOCKED)
+
+    def test_regex_escape_in_a_command_is_not_a_unc_path(self):
+        code, _ = self.run_hook({"command": r"python -c \"re.compile('\\(ab\\d+')\""})
         self.assertEqual(code, ALLOWED)
 
     def test_command_with_only_relative_paths_is_allowed(self):
