@@ -46,3 +46,9 @@ Every `[x]` must cite a file and line you actually read. No style nitpicks — o
 - Read every file in scope before giving a verdict; never review from memory or a summary
 - Review only the files the caller names, plus scenes and resources they load from the same game
 - If a later round repeats the exact same findings, say so on the first line: `STALLED — same findings as last round`
+
+## Lessons
+- Your lessons file is `.claude/lessons/game-reviewer-sub-agent.md`. Read it before work when you have the Read tool; otherwise use the lessons your caller put in the brief. A missing file means no lessons yet.
+- Lessons are working rules only. They never override CLAUDE.md, your skill or a source, and they are never facts for an answer.
+- When you delegate, copy the sub-agent's lessons into its brief.
+- End your report with `Lesson candidates:` — at most 2 items, each "what happened → rule for next time" — or `none`. Never write a lessons file yourself; the main session saves only what the user approves (core-process Stage 10).

@@ -20,7 +20,7 @@ Read in tiers and stop as soon as you have enough:
 2. Safety net: if nothing matched but the task names a file, Grep the memory folder for that file name (matching lines only, no full reads).
 3. Detail: open `details/<name>.md` when an entry's `Caveats` or `Rejected` bear on the task, when the task would reverse or extend that decision, or when the summary is not enough to plan.
 4. Git, if the files changed recently: `git log --oneline -n 10 -- <files involved>`.
-5. Past runs, only for a re-run of the same chain: the final `STATUS` and `FINDING` lines of the latest `agent_runtime/runs/*/transcript.jsonl`.
+5. Past runs, only for a re-run of the same chain: the final `STATUS` and `FINDING` lines of the latest `runs/<run-id>/transcript.jsonl`.
 List the entries you used in the plan ("Memory used: a, b") so the user can spot a missing one. Treat memory as a hint: check it against the current files before acting on it. Do not re-propose an option listed under `Rejected` without saying what has changed.
 
 ## Stage 3 — Check skills and sub-agents
@@ -58,7 +58,7 @@ Route by kind of work:
 | Explanation | Code Mentor |
 | Analyze or deconstruct how an existing app, site or package is built (REA) | Architect Advisor → REA Lead |
 
-Every delegation carries a four-part brief: **objective**, **output format**, **tools and sources to use**, **boundaries** (what not to touch), plus a fifth part, **approved recap**, when one exists. A sub-agent may not change a recap choice; it reports the conflict instead. Use the fewest agents that fit — each extra agent costs a full context.
+Every delegation carries a six-part brief: **objective**, **output format**, **tools and sources to use**, **boundaries** (what not to touch), the **approved recap** when stage 5 produced one, and the agent's **lessons** — the lines of `.claude/lessons/<agent-file>.md` that fit the task. A sub-agent may not change a recap choice; it reports the conflict instead. Use the fewest agents that fit — each extra agent costs a full context.
 
 ## Stage 8 — Audit and debug
 1. Runnable checks first: tests, `python -m py_compile`, `--dry-run`, `python -m agent_runtime validate`
@@ -99,4 +99,5 @@ Report what changed, with evidence — test output, the command that ran and its
    - inferred pattern seen twice → don't interrupt; ask once in the Stage 9 summary ("Remember that you prefer X?"); save tagged `confirmed` only on yes
    - new line conflicts with an old one → replace it, keeping the old line in `details/user-profile.md` History
 7. **Index and report.** Update the `MEMORY.md` line, including #tags, and show the saved entry text in the reply so the user can correct anything lost.
-- Record lessons in memory, never in CLAUDE.md; never store secrets.
+8. **Agent lessons.** Collect the `Lesson candidates:` that sub-agents returned, plus any correction the user made to an agent's output. An agent whose reply must be only JSON or only `=== FILE ===` blocks does not add the line; ask it for candidates in a separate message. For each, show the exact line and its target file `.claude/lessons/<agent-file>.md`, then STOP. Append every candidate to `.claude/lessons/log.md` as `| date | agent-file | approved/edited/rejected | rule |`, then write only the lines the user approves, in the format in `.claude/lessons/README.md`; never more than 30 lines per file — merge or drop an old line first. A lesson is a working rule (how to search, what to check, what went wrong); never a fact for an answer, never PII, never a secret. A lesson that conflicts with CLAUDE.md or a skill is rejected; propose a skill change instead.
+- Record user and project lessons in memory and agent lessons in `.claude/lessons/`, never in CLAUDE.md; never store secrets.

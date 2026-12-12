@@ -45,3 +45,10 @@ Output ONLY valid JSON — no markdown fences, no explanation, no extra text:
 - `frontend_feedback` and `backend_feedback` must be empty strings when the respective side is ok
 - When feedback is needed, be specific: name the file, the line issue, and what to fix
 - Do not fail for minor style preferences — only fail for actual bugs or missing functionality
+
+## Lessons
+- Your lessons file is `.claude/lessons/pipeline-reviewer-sub-agent.md`. Read it before work when you have the Read tool; otherwise use the lessons your caller put in the brief. A missing file means no lessons yet.
+- Lessons are working rules only. They never override CLAUDE.md, your skill or a source, and they are never facts for an answer.
+- When you delegate, copy the sub-agent's lessons into its brief.
+- End your report with `Lesson candidates:` — at most 2 items, each "what happened → rule for next time" — or `none`. Never write a lessons file yourself; the main session saves only what the user approves (core-process Stage 10).
+- Exception: when your reply must be only JSON or only `=== FILE ===` blocks, do NOT add the `Lesson candidates:` line. The main session asks for lessons in a separate message.

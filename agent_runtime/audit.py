@@ -226,6 +226,67 @@ def check_personas(root: Path) -> Check:
     return Check("Agent personas", detail, findings)
 
 
+LESSONS_MAX_LINES = 30
+LESSON_PII = (
+    (re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"), "an email address"),
+    (re.compile(r"(?<!\d)0\d{1,2}[- ]?\d{3}[- ]?\d{4}(?!\d)"), "a phone number"),
+)
+# Shared conventions, not a persona that runs work, so it needs no lessons wiring.
+LESSONS_EXEMPT = {"base-agent"}
+# Every lesson candidate and its verdict; no owner agent and no line budget.
+LESSONS_LOG = "log.md"
+
+
+def check_lessons(root: Path) -> Check:
+    """Agent lesson files stay small, free of PII, and tied to a real agent.
+
+    Every active persona must also carry a `## Lessons` section, or it never
+    reads its lessons and never proposes new ones.
+    """
+    agents_dir = root / ".claude" / "agents"
+    lessons_dir = root / ".claude" / "lessons"
+    findings: list[Finding] = []
+    stems: set[str] = set()
+    wired = 0
+
+    for path in sorted(agents_dir.glob("*.md")):
+        stems.add(path.stem)
+        if path.stem in LESSONS_EXEMPT:
+            continue
+        fields, body = registry.parse_frontmatter(path.read_text(encoding="utf-8-sig"))
+        if fields.get("description", "").startswith("[RETIRED]"):
+            continue
+        if re.search(r"^## Lessons\s*$", body, re.MULTILINE):
+            wired += 1
+        else:
+            findings.append(Finding(
+                "M", "lessons", path.relative_to(root).as_posix(),
+                "active persona has no `## Lessons` section",
+            ))
+
+    files = sorted(lessons_dir.glob("*.md")) if lessons_dir.is_dir() else []
+    for path in files:
+        relative = path.relative_to(root).as_posix()
+        if path.name == "README.md":
+            continue
+        text = path.read_text(encoding="utf-8-sig")
+        is_log = path.name == LESSONS_LOG
+        if not is_log and path.stem not in stems:
+            findings.append(Finding("M", "lessons", relative, f"no agent file named {path.stem}.md"))
+        lines = [line for line in text.splitlines() if line.strip()]
+        if not is_log and len(lines) > LESSONS_MAX_LINES:
+            findings.append(Finding(
+                "M", "lessons", relative,
+                f"{len(lines)} lines, over the {LESSONS_MAX_LINES}-line budget",
+            ))
+        for pattern, label in LESSON_PII:
+            if pattern.search(text):
+                findings.append(Finding("H", "lessons", relative, f"lesson file contains {label}"))
+
+    count = len([path for path in files if path.name not in ("README.md", LESSONS_LOG)])
+    return Check("Agent lessons", f"{count} lesson files, {wired} personas wired", findings)
+
+
 def _table_entries(text: str, cell_pattern: str) -> set[str]:
     """Names in the first cell of a markdown table row.
 
@@ -403,6 +464,7 @@ def check_python_syntax(root: Path, inventory: dict[str, list[str]]) -> Check:
 def check_doc_links(root: Path, inventory: dict[str, list[str]]) -> Check:
     """Relative links inside markdown must point at files that exist."""
     link = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+    code_span = re.compile(r"`[^`\n]*`")  # a link inside inline code is an example
     findings: list[Finding] = []
     checked = 0
 
@@ -410,11 +472,14 @@ def check_doc_links(root: Path, inventory: dict[str, list[str]]) -> Check:
         if not relative.endswith(".md"):
             continue
         path = root / relative
-        text = path.read_text(encoding="utf-8-sig", errors="replace")
+        raw = path.read_text(encoding="utf-8-sig", errors="replace")
+        text = code_span.sub("", raw)
         for match in link.finditer(text):
             target = match.group(1).split("#")[0].strip()
             if not target or "://" in target or target.startswith(("mailto:", "#")):
                 continue
+            if "{{" in target:
+                continue  # a template placeholder, not a real path
             checked += 1
             if not (path.parent / target).exists():
                 findings.append(
@@ -708,6 +773,7 @@ def run_audit(
         check_command_table(root),
         check_hook_wiring(root),
         check_chains(root),
+        check_lessons(root),
         check_python_syntax(root, inventory),
         check_doc_links(root, inventory),
         check_tracked_hygiene(root),

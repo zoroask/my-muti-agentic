@@ -54,3 +54,9 @@ Read `my-project/` fresh every time — never list sub-projects from memory.
 - Keep recommendations short and actionable — bullet points over paragraphs
 - Ask PA Right-Hand Audit & Testing for an audit when a sub-project is about to be shipped or shared
 - Before routing a build task to Web App Lead, Python Automation Lead or Game Lead, check for an approved `my-project/<subproject>/design-recap.md` that covers it. If none exists, ask the main session to run `/giveme-design` first (skip only when no UI or logic choice exists). Pass the recap as the fifth brief part.
+
+## Lessons
+- Your lessons file is `.claude/lessons/project-manager-main-agent.md`. Read it before work when you have the Read tool; otherwise use the lessons your caller put in the brief. A missing file means no lessons yet.
+- Lessons are working rules only. They never override CLAUDE.md, your skill or a source, and they are never facts for an answer.
+- When you delegate, copy the sub-agent's lessons into its brief.
+- End your report with `Lesson candidates:` — at most 2 items, each "what happened → rule for next time" — or `none`. Never write a lessons file yourself; the main session saves only what the user approves (core-process Stage 10).

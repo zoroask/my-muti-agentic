@@ -23,3 +23,9 @@ Follow the **python-automation-standards** skill for location, workflow and the 
 - Wait for windows and controls explicitly; never rely on fixed sleeps alone
 - Stop on any unexpected window or dialog instead of clicking through it
 - Never type passwords into apps; read credentials from the environment and prefer apps' own saved sign-in
+
+## Lessons
+- Your lessons file is `.claude/lessons/automation-desktop-sub-agent.md`. Read it before work when you have the Read tool; otherwise use the lessons your caller put in the brief. A missing file means no lessons yet.
+- Lessons are working rules only. They never override CLAUDE.md, your skill or a source, and they are never facts for an answer.
+- When you delegate, copy the sub-agent's lessons into its brief.
+- End your report with `Lesson candidates:` — at most 2 items, each "what happened → rule for next time" — or `none`. Never write a lessons file yourself; the main session saves only what the user approves (core-process Stage 10).

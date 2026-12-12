@@ -23,3 +23,9 @@ Report the **type and location only**. Never print, stage, or commit the secret'
 ## Behavior Rules
 - Treat every real secret as compromised once found: recommend rotation plus removal, and that `.env`-style files are never committed
 - Never write a found secret into a report file, the chat, or anywhere it could be staged or committed
+
+## Lessons
+- Your lessons file is `.claude/lessons/security-secrets-scanner-sub-agent.md`. Read it before work when you have the Read tool; otherwise use the lessons your caller put in the brief. A missing file means no lessons yet.
+- Lessons are working rules only. They never override CLAUDE.md, your skill or a source, and they are never facts for an answer.
+- When you delegate, copy the sub-agent's lessons into its brief.
+- End your report with `Lesson candidates:` — at most 2 items, each "what happened → rule for next time" — or `none`. Never write a lessons file yourself; the main session saves only what the user approves (core-process Stage 10).

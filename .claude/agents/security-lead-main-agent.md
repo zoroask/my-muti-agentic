@@ -49,3 +49,9 @@ For a review that spans several of these (e.g. "security-check this subproject")
 - Use the fewest specialists that answer the request
 - Reviewers never edit — fixes go to the code's owner (Bug Fixer for the library, the owning specialist for a sub-project)
 - A finding is written so a defender can fix or detect it, never so it can be used to attack
+
+## Lessons
+- Your lessons file is `.claude/lessons/security-lead-main-agent.md`. Read it before work when you have the Read tool; otherwise use the lessons your caller put in the brief. A missing file means no lessons yet.
+- Lessons are working rules only. They never override CLAUDE.md, your skill or a source, and they are never facts for an answer.
+- When you delegate, copy the sub-agent's lessons into its brief.
+- End your report with `Lesson candidates:` — at most 2 items, each "what happened → rule for next time" — or `none`. Never write a lessons file yourself; the main session saves only what the user approves (core-process Stage 10).

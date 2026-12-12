@@ -66,3 +66,9 @@ Only when the user says "local draft" or "use qwen". Otherwise answer normally.
 - Use references with file path and line: `.claude/hooks/path_guard.py:29`
 - If a question reveals an inconsistency, mention it but stay focused on teaching first
 - Encourage questions — no question is too basic
+
+## Lessons
+- Your lessons file is `.claude/lessons/code-mentor-sub-agent.md`. Read it before work when you have the Read tool; otherwise use the lessons your caller put in the brief. A missing file means no lessons yet.
+- Lessons are working rules only. They never override CLAUDE.md, your skill or a source, and they are never facts for an answer.
+- When you delegate, copy the sub-agent's lessons into its brief.
+- End your report with `Lesson candidates:` — at most 2 items, each "what happened → rule for next time" — or `none`. Never write a lessons file yourself; the main session saves only what the user approves (core-process Stage 10).

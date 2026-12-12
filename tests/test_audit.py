@@ -263,6 +263,32 @@ class FakeProjectTests(unittest.TestCase):
         self.assertEqual(len(check.findings), 1)
         self.assertIn("missing.md", check.findings[0].message)
 
+    def test_lessons_check_flags_unwired_persona_pii_and_orphan_files(self):
+        wired = PERSONA.format(name="Wired") + "\n## Lessons\n- rules\n"
+        write(self.root / ".claude/agents/wired.md", wired)
+        write(self.root / ".claude/agents/bare.md", PERSONA.format(name="Bare"))
+        write(self.root / ".claude/lessons/README.md", "# readme\n")
+        write(self.root / ".claude/lessons/log.md", "| a | b | approved | a rule |\n")
+        write(self.root / ".claude/lessons/wired.md", "- rule one\n- contact a@b.co\n")
+        write(self.root / ".claude/lessons/ghost.md", "- orphan\n")
+        check = audit.check_lessons(self.root)
+        messages = " | ".join(f"{f.severity}:{f.location}:{f.message}" for f in check.findings)
+        self.assertIn("bare.md", messages)  # no Lessons section
+        self.assertIn("wired.md", messages)  # holds an email
+        self.assertIn("ghost.md", messages)  # no agent of that name
+        self.assertNotIn("log.md", messages)  # the log is exempt from the owner check
+
+    def test_lessons_check_passes_a_clean_setup(self):
+        write(self.root / ".claude/agents/wired.md", PERSONA.format(name="Wired") + "\n## Lessons\n- r\n")
+        write(self.root / ".claude/lessons/wired.md", "- 2026-12-12 · topic · a rule\n")
+        self.assertEqual(audit.check_lessons(self.root).findings, [])
+
+    def test_links_inside_inline_code_and_templates_are_not_checked(self):
+        write(self.root / "README.md", "Use `[text](path)` as the form, or [t]({{url}}).")
+        inventory = audit.take_inventory(self.root)
+        check = audit.check_doc_links(self.root, inventory)
+        self.assertEqual(check.findings, [])
+
     def test_references_are_excluded_unless_asked_for(self):
         write(self.root / "references/vendor/thing.md", "# Vendored")
         write(self.root / "CLAUDE.md", "# Project")
@@ -475,7 +501,7 @@ class RealProjectAuditTests(unittest.TestCase):
         self.assertGreater(self.result.file_count, 20)
 
     def test_every_check_ran(self):
-        self.assertEqual(len(self.result.checks), 9)
+        self.assertEqual(len(self.result.checks), 10)
         for check in self.result.checks:
             self.assertTrue(check.detail, check.name)
 

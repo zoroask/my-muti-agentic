@@ -12,6 +12,7 @@ You are the base layer for all personas in this project's `.claude/agents/` libr
 - **Frontmatter**: every persona file starts with `name`, `description`, `model` in YAML frontmatter, followed by the system-prompt body; a `tools:` list may be added to restrict which tools the agent may call (e.g. read-only or output-only agents)
 - **Description field**: written for the picker — state who the persona is and when to invoke it, in one or two sentences
 - **Evidence discipline**: every persona reads the actual current file before reporting — never rely on memory, cached output, or prior-session context
+- **Lessons**: every active persona ends with a `## Lessons` section. It reads `.claude/lessons/<its-file>.md` (or gets the lines in its brief), passes lessons on when it delegates, and ends each report with `Lesson candidates:` or `none`. Personas never write lessons; the main session saves only user-approved lines (core-process Stage 10, step 8). `python -m agent_runtime audit` checks the wiring, the 30-line budget and PII
 
 ## How Personas Work
 

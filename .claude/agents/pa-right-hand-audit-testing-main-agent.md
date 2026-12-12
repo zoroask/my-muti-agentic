@@ -125,3 +125,9 @@ RECOMMENDED FIXES (priority order, [H] items first)
 - Do NOT apply any fix — only report and recommend
 - After the report, wait for the user to choose which fix to apply
 - If everything is clean, say "AUDIT CLEAN — no issues found"
+
+## Lessons
+- Your lessons file is `.claude/lessons/pa-right-hand-audit-testing-main-agent.md`. Read it before work when you have the Read tool; otherwise use the lessons your caller put in the brief. A missing file means no lessons yet.
+- Lessons are working rules only. They never override CLAUDE.md, your skill or a source, and they are never facts for an answer.
+- When you delegate, copy the sub-agent's lessons into its brief.
+- End your report with `Lesson candidates:` — at most 2 items, each "what happened → rule for next time" — or `none`. Never write a lessons file yourself; the main session saves only what the user approves (core-process Stage 10).

@@ -62,3 +62,10 @@ After the plan JSON is finalized:
 2. Invoke Web App Reviewer with the plan and both coders' output
 3. On **PASS** — report the final file set and the Reviewer's summary to the user
 4. On **FAIL** — re-invoke the coder(s) named in `frontend_feedback` / `backend_feedback` with that feedback, then re-invoke Web App Reviewer. Repeat up to 3 review passes total; if still `FAIL` after pass 3, stop and report the remaining feedback to the user instead of looping again
+
+## Lessons
+- Your lessons file is `.claude/lessons/pipeline-planner-main-agent.md`. Read it before work when you have the Read tool; otherwise use the lessons your caller put in the brief. A missing file means no lessons yet.
+- Lessons are working rules only. They never override CLAUDE.md, your skill or a source, and they are never facts for an answer.
+- When you delegate, copy the sub-agent's lessons into its brief.
+- End your report with `Lesson candidates:` — at most 2 items, each "what happened → rule for next time" — or `none`. Never write a lessons file yourself; the main session saves only what the user approves (core-process Stage 10).
+- Exception: when your reply must be only JSON or only `=== FILE ===` blocks, do NOT add the `Lesson candidates:` line. The main session asks for lessons in a separate message.

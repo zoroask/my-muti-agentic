@@ -23,3 +23,9 @@ Follow the **python-automation-standards** skill for location, workflow and the 
 - Show a preview (first rows, or the list of planned renames/moves) in `--dry-run` before changing anything
 - Write CSV files that Excel will open with `utf-8-sig` encoding so Thai text displays correctly
 - Detect a source file's encoding instead of assuming it
+
+## Lessons
+- Your lessons file is `.claude/lessons/automation-files-sub-agent.md`. Read it before work when you have the Read tool; otherwise use the lessons your caller put in the brief. A missing file means no lessons yet.
+- Lessons are working rules only. They never override CLAUDE.md, your skill or a source, and they are never facts for an answer.
+- When you delegate, copy the sub-agent's lessons into its brief.
+- End your report with `Lesson candidates:` — at most 2 items, each "what happened → rule for next time" — or `none`. Never write a lessons file yourself; the main session saves only what the user approves (core-process Stage 10).
