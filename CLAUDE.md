@@ -11,10 +11,10 @@
    - **Workflow** — the flow of the thing being discussed, as a numbered or ASCII step diagram: what moves through which stage, in order. Show it whenever a request involves more than one stage, tool, or agent; write "N/A" for a single-step answer. This is the system's flow, not my task list — the task list belongs in Action plan.
    - **Action plan** — bullet list of steps to be taken
    - **Before / After** — show exact changes for any code or config edit
-   - **STOP** — wait for explicit user approval ("yes") before executing any change. Never auto-execute after showing a plan. Exception: inside the automation review loop, fixes for Automation Reviewer findings are applied without a new approval, within the limits in `.claude/skills/python-automation-standards/SKILL.md` (Fix-loop limits).
+   - **STOP** — wait for explicit user approval ("yes") before executing any change. Never auto-execute after showing a plan. Exception: inside the automation review loop, fixes for Automation Reviewer findings are applied without a new approval, within the limits in `.claude/skills/python-automation-standards/SKILL.md` (Fix-loop limits). Exception: in full-operating mode (`/auto-process`), stage 6 is skipped for that one task, within the guardrails in `.claude/commands/auto-process.md`; before "go" it writes only `runs/auto-process/<slug>/requirements.md` (gitignored). Exception: under `/project-design`, the Design Lead writes only the granted `my-project/<subproject>/DESIGN.md` as `Status: Draft` before approval; nothing else is written until "yes".
    - **Process** — requests with more than one stage, tool or agent follow `.claude/skills/core-process/SKILL.md`; its stage 6 is this rule.
 
-4. **Never commit or push `.env`** — `.env` (and any `.env.*` file except `.env.example`) must never be staged, committed, or pushed. Enforced by `env_guard.py`, which blocks force-adds and blocks commit/push while a `.env` file is staged.
+4. **Never commit or push `.env`** — `.env` (and any `.env.*` file except `.env.example`) must never be staged, committed, or pushed. Enforced by `env_guard.py`, which blocks force-adds and blocks commit/push while a `.env` file is staged. It is a speed bump, not containment: it reads git calls in any case, as `git.exe`, with global options, bundled flags or inside a quoted shell string, but not git aliases or a variable that holds git.
 
 ---
 
@@ -38,7 +38,7 @@ Project hooks are configured in `.claude/settings.json`.
 - **Skill** (`.claude/skills/*/SKILL.md`) — a step-by-step procedure Claude follows itself. No persona, no memory. Invoked by referencing in conversation: "use the debug-agent skill" or "follow the scaffold-agent skill".
 - **Agent** (`.claude/agents/*.md`) — an AI persona with a defined role, deep project knowledge, and behavioral rules. Invoked as a Claude Code subagent with its own context window.
 
-Never put procedural steps in an agent file. Never put persona/role definitions in a skill file.
+Never put procedural steps in an agent file. Never put persona/role definitions in a skill file. Exception: the shared `## Lessons` block in every active persona is required (see `.claude/lessons/README.md`) and is not a skill-style step list.
 
 ---
 
@@ -57,9 +57,11 @@ Never put procedural steps in an agent file. Never put persona/role definitions 
 | `/audit-chain` | Delegate a task through Architect Advisor → Bug Fixer → PA Right-Hand Audit & Testing, looping on failure |
 | `/focus-project` | Web App cluster: run Web App Lead → Coder → Reviewer scoped to a chosen my-project/ subproject, with a required approval gate before writing any file |
 | `/tcg` | TCG Coach cluster: Gundam Card Game prep (card search, deck review, meta, practice, event plan) via TCG Lead in my-project/tcg-coach, write-gated |
-| `/project-design` | Design Lead: requirement audit → system type → UI spec → design, diagrams, schedule and offline demo for a my-project/ idea; writes DESIGN.md + demo only after approval |
+| `/project-design` | Design Lead: requirement audit → system type → UI spec → design, diagrams, schedule and offline demo for a my-project/ idea; phases run through `agent_runtime` (chain `design`); the Design Lead drafts DESIGN.md, which is approved and the demo written only after "yes" |
 | `/giveme-design` | Choose UI/UX and logic options round by round; save an approved design recap before any build |
 | `/run-agents` | Drive a chain through `agent_runtime/`, which enforces agent order, the 3-pass cap and approval gates in code |
+| `/project-review` | Read-only review of a my-project/ subproject's timeline, status and risks |
+| `/auto-process` | Full-operating mode: confirm a requirement table, then run core-process stages 1–8 for one task without the stage 6 STOP; no commit/push, no deletes, project only |
 | `/full-audit-and-testing` | Audit and test every file in the project and write `audit-report.html` |
 | `/language-mode` | Switch chat replies to Thai or English for this session |
 | `/commit-push-github` | Commit and push to GitHub, gated on the audit and test suite |
@@ -96,3 +98,4 @@ Standing practice:
 - Read and write memory as `.claude/skills/core-process/SKILL.md` Stage 2 and Stage 10 describe.
 - Prefer asking over silently inferring; confirm an inferred preference before saving it, at most one such question per session.
 - Every save shows the saved entry text in the reply; "forget <name>" removes it.
+- Agent lessons are separate: one file per agent in `.claude/lessons/` (tracked in git), written only after approval per `.claude/lessons/README.md` and core-process Stage 10 step 8.

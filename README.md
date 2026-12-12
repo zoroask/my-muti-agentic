@@ -114,7 +114,7 @@ Everything below is custom to this project. Icons mark function: 👑 main agent
 - 🎮 **Game cluster** — Game Lead → Systems, World & Tilemap, Pixel Art, UI coders → 🔍 Game Reviewer (Godot 4).
 - 🛡️ **Security Learning cluster** — Security Lead → RE Tutor, CTF Study Buddy, YARA Writer, Malware Report Reader, 🔍 Code Vulnerability Reviewer, Dependency Checker, Secrets Scanner; defensive-only.
 - 📊 **DQA cluster** — Data-QA-Agent → Data Quality (BOT validation rules, file checks, anomaly root-cause).
-- 📐 **Design Lead** — requirement audit, UI spec, design package; read-only.
+- 📐 **Design Lead** — requirement audit, UI spec, design package; under `/project-design` it writes only the `DESIGN.md` draft.
 - 🔬 **REA Lead** — drives the `rea` MCP server to analyse how software is built.
 - 🧰 **Support** — Bug Fixer, Code Mentor, Workflow Monitor, base-agent (shared contract); Monitor is retired.
 
@@ -139,7 +139,11 @@ Everything below is custom to this project. Icons mark function: 👑 main agent
 | `/focus-project` | Web App Lead → Coder → Reviewer for a my-project/ subproject, approval-gated |
 | `/tcg` | TCG Coach cluster: Gundam Card Game prep via TCG Lead in my-project/tcg-coach, write-gated |
 | `/project-design` | Design Lead: requirement audit → system type → UI spec → design, schedule, offline demo |
-| `/run-agents` | Drive a chain through `agent_runtime/` (order, 3-pass cap, gates in code) |
+| `/giveme-design` | Choose UI/UX and logic options round by round; save an approved design recap before any build |
+| `/language-mode` | Switch chat replies to Thai or English for this session |
+| `/project-review` | Read-only review of a my-project/ subproject's timeline, status and risks |
+| `/auto-process` | Full-operating mode: confirm a requirement table, then run core-process stages 1–8 for one task without the stage 6 STOP; no commit/push, project only |
+| `/run-agents` | Drive a chain through `agent_runtime/` (order, pass and round caps, gates in code) |
 | `/full-audit-and-testing` | Audit and test every file and write `audit-report.html` |
 | `/commit-push-github` | Commit and push to GitHub, gated on the audit and test suite |
 
