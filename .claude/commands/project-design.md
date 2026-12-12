@@ -14,24 +14,44 @@ offline demo, via the Design Lead. $ARGUMENTS is the idea or requirement.
    folder listing. Turn the name into the folder name
    (lowercase kebab-case, e.g. "Expense Tracker" → `expense-tracker`); if that
    folder already exists, ask whether to pick another name or design inside it.
-3. Invoke the Design Lead subagent with the request. Loop on its reply:
+   If `DESIGN.md` already exists there, ask whether to overwrite it with a new
+   Draft or pick another name; grant write access only after the answer.
+3. Start the run: `python -m agent_runtime start design "<idea>"`. The runtime
+   owns the phase order (A → B → C1 → C2), the 8-round cap and the final gate;
+   follow its `STATUS` as `/run-agents` step 6 describes. Invoke the Design
+   Lead with the `PROMPT` block plus the line "Write access granted:
+   my-project/<subproject>/DESIGN.md only, as Status: Draft". After every
+   reply, save it to a file and run `python -m agent_runtime record --agent
+   "Design Lead" --output-file <path>`, then act on its reply:
    - QUESTIONS — ask them with AskUserQuestion (keep its order and the
      "(Recommended)" labels), then continue the same subagent (SendMessage)
      with the answers and its state block.
-   - BLOCKED — show the reason and the options it names; stop.
-   - PHASE DONE — continue the same subagent (SendMessage) with its STATE block.
-   - PACKAGE — check that its STATE Answers include steps 5 and 6 from the
-     user. If not, continue the same subagent with those questions; leave the
-     loop only when they are answered.
-   Stop after 8 passes and show where it got to. Relay answers only; never ask
-   the subagent to shorten, merge or skip question batches.
-4. Present the package per CLAUDE.md Rule 3 (audit verdict, design,
-   diagrams, schedule, demo summary), then STOP.
-5. On "yes", write only `my-project/<subproject>/DESIGN.md` and, if a demo
-   was produced, `my-project/<subproject>/demo/demo.html`, from the package's
-   `=== FILE ===` blocks. For a demo, run the checks in `project-design-steps/demo.md`
-   (grep for `http://`, `https://`, `fetch`, `XMLHttpRequest`; size under 1 MB).
-   Then show the four-part brief for the owning Lead.
+   - BLOCKED — the run stops; show the reason and the options it names. After
+     the user answers, run `python -m agent_runtime resume` and continue the
+     same subagent; or run `python -m agent_runtime abort`.
+   - PHASE DONE — continue the same subagent at once (SendMessage) with its
+     STATE block and the new `PROMPT` ("Continue to Phase <next>"). Never
+     leave it idle after PHASE DONE.
+   - PACKAGE — before recording it, check that its STATE Answers include
+     steps 5 and 6 from the user. If not, do NOT record it: send those
+     questions to the same subagent (SendMessage) and record only the reply
+     that carries PACKAGE with the answers.
+   Send input changes (new refs or files) only between passes. If one must go
+   mid-pass, send one message: "apply and continue to Phase <X>"; never queue
+   a second. Relay answers only; never ask the subagent to shorten, merge or
+   skip question batches.
+4. At the final gate, present the package per CLAUDE.md Rule 3 (audit
+   verdict, the DESIGN.md draft summary, diagrams, schedule, demo plan), then
+   STOP.
+5. On "yes", run `python -m agent_runtime approve`, set DESIGN.md to
+   `Status: Approved`, and, if a demo was chosen, build
+   `my-project/<subproject>/demo/demo.html` yourself from STATE #3 and run the
+   checks in `project-design-steps/demo.md` (grep for `http://`, `https://`,
+   `fetch`, `XMLHttpRequest`; size under 1 MB). On anything else, run
+   `python -m agent_runtime reject` and leave DESIGN.md as Draft; tell the user the
+   Draft stays on disk. Then show
+   the brief for the owning Lead (its approved recap is the UI design and
+   decisions in DESIGN.md).
 
 ## Rules
 - Design only: the output is DESIGN.md and the demo, for presenting to

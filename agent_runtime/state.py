@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime
 from pathlib import Path
 
@@ -22,8 +22,11 @@ DONE = "DONE"
 STALLED = "STALLED"
 EXHAUSTED = "EXHAUSTED"
 REJECTED = "REJECTED"
+BLOCKED = "BLOCKED"
+ABORTED = "ABORTED"
 
-TERMINAL = frozenset({DONE, STALLED, EXHAUSTED, REJECTED})
+# BLOCKED is not terminal: the user can answer and `resume`, or `abort`.
+TERMINAL = frozenset({DONE, STALLED, EXHAUSTED, REJECTED, ABORTED})
 
 
 class StateError(Exception):
@@ -49,6 +52,8 @@ class Run:
     # comparison between the two is what detects a stalled run.
     findings: list[str] = field(default_factory=list)
     previous_findings: list[str] = field(default_factory=list)
+    # Reports recorded on repeat steps (question rounds), for max_rounds.
+    rounds: int = 0
 
     # --- persistence -----------------------------------------------------
 
@@ -77,7 +82,9 @@ class Run:
         path = runs_dir / run_id / "state.json"
         if not path.exists():
             raise StateError(f"no run state at {path}")
-        return cls(**json.loads(path.read_text(encoding="utf-8")))
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        known = {f.name for f in fields(cls)}
+        return cls(**{k: v for k, v in raw.items() if k in known})
 
     # --- reading the current position ------------------------------------
 
@@ -114,10 +121,23 @@ class Run:
             raise StateError(f"{agent!r} already reported for this step")
 
         self.reported.append(agent)
+        if has_blocked(output):
+            # Any step can block, not only a repeat step. Moving on after a
+            # blocked agent would apply work the agent said it could not do.
+            self.reported = []
+            if step.repeat_until:
+                self.rounds += 1  # a blocked round still counts toward max_rounds
+            if chain.max_rounds and self.rounds >= chain.max_rounds:
+                self.status = EXHAUSTED  # the cap beats another resume
+            else:
+                self.status = BLOCKED
+            return
         if self.pending_agents(chain):
             return  # a parallel step still has an agent outstanding
 
         self.reported = []
+        if step.repeat_until and not self._settle_repeat(chain, step, output):
+            return  # still on this step: a question round, a block, or the cap
         if step.verdict:
             self._settle_verdict(chain, step, output)
         elif step.gate:
@@ -143,6 +163,33 @@ class Run:
             raise StateError(f"nothing to reject while status is {self.status}")
         self.gate_reason = None
         self.status = REJECTED
+
+    def abort(self) -> None:
+        """Close a run that is still open (RUNNING, blocked or awaiting approval)."""
+        if self.status in TERMINAL:
+            raise StateError(f"run already finished: {self.status}")
+        self.gate_reason = None
+        self.gate_is_final = False
+        self.status = ABORTED
+
+    def resume(self) -> None:
+        """Continue a BLOCKED run at the same step, after the user answered."""
+        if self.status != BLOCKED:
+            raise StateError(f"nothing to resume while status is {self.status}")
+        self.status = RUNNING
+
+    def _settle_repeat(self, chain: Chain, step: Step, output: str) -> bool:
+        """True when a repeat step's output carries its done marker.
+
+        Otherwise the run stays on the step, so the next phase can never start
+        before this one reports done, and never re-runs a finished phase.
+        """
+        self.rounds += 1
+        if has_marker(output, step.repeat_until):
+            return True
+        if chain.max_rounds and self.rounds >= chain.max_rounds:
+            self.status = EXHAUSTED
+        return False
 
     def _advance(self, chain: Chain) -> None:
         self.step_index += 1
@@ -184,6 +231,38 @@ class Run:
         self.step_index = 0
 
 
+def has_marker(output: str, markers: tuple[str, ...]) -> bool:
+    """True when a whole line of `output` is one of `markers`.
+
+    A line may carry markdown decoration (`**PHASE DONE**`, `> PACKAGE`), but a
+    question reply that only *mentions* a marker in prose or in its STATE block
+    must not advance the phase.
+    """
+    for line in output.splitlines():
+        if line.strip().strip("#*>-_ \t.:") in markers:
+            return True
+    return False
+
+
+# `BLOCKED: none` in a STATE block is a status field, not a stop.
+BLOCKED_LINE = re.compile(
+    r"^BLOCKED(?:\s*[-—–:](?!\s*(?:none|no|n/a|false)\b)\s*.*)?$", re.IGNORECASE
+)
+EMPHASIS = re.compile(r"\*+|__+")  # markdown bold or italic markers
+
+
+def has_blocked(output: str) -> bool:
+    """True when a line of `output` is `BLOCKED` or `BLOCKED - reason`.
+
+    Markdown decoration is ignored. A line that only mentions "blocked" inside a
+    sentence does not stop the run.
+    """
+    for line in output.splitlines():
+        if BLOCKED_LINE.match(EMPHASIS.sub("", line).strip().strip("#>-_ \t.:")):
+            return True
+    return False
+
+
 AUDIT_FINDING = re.compile(r"^\s*[-*]?\s*\[x\]\s+\S")
 
 
@@ -209,16 +288,19 @@ def classify(mode: str, output: str) -> tuple[bool, list[str]]:
 
 
 def first_json_object(text: str) -> dict | None:
-    """Parse the outermost JSON object in `text`, tolerating prose around it."""
-    start = text.find("{")
-    end = text.rfind("}")
-    if start == -1 or end <= start:
-        return None
-    try:
-        value = json.loads(text[start : end + 1])
-    except json.JSONDecodeError:
-        return None
-    return value if isinstance(value, dict) else None
+    """Parse the first complete JSON object in `text`, tolerating prose around it."""
+    decoder = json.JSONDecoder()
+    start = 0
+    while True:
+        pos = text.find("{", start)
+        if pos == -1:
+            return None
+        try:
+            value, _ = decoder.raw_decode(text, pos)
+        except json.JSONDecodeError:
+            start = pos + 1
+            continue
+        return value if isinstance(value, dict) else None
 
 
 def json_findings(data: dict) -> list[str]:

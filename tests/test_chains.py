@@ -43,9 +43,18 @@ class ChainDataTests(unittest.TestCase):
                 if step.verdict:
                     self.assertIn(step.verdict, {"audit", "json"}, chain.name)
 
-    def test_every_chain_ends_with_a_verdict_step(self):
+    def test_repeat_steps_only_in_chains_with_a_round_cap(self):
+        """An uncapped repeat step could ask questions forever."""
         for chain in chains.CHAINS.values():
-            self.assertTrue(chain.steps[-1].verdict, f"{chain.name} has no verifier")
+            if any(step.repeat_until for step in chain.steps):
+                self.assertGreater(chain.max_rounds, 0, chain.name)
+
+    def test_every_chain_ends_with_a_verdict_step_or_a_final_gate(self):
+        for chain in chains.CHAINS.values():
+            self.assertTrue(
+                chain.steps[-1].verdict or chain.final_gate,
+                f"{chain.name} has no verifier or final gate",
+            )
 
 
 class ChainsMatchPersonasTests(unittest.TestCase):

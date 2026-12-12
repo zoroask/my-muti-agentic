@@ -6,7 +6,9 @@ from pathlib import Path
 
 from agent_runtime import chains, state
 from agent_runtime.state import (
+    ABORTED,
     AWAITING_APPROVAL,
+    BLOCKED,
     DONE,
     EXHAUSTED,
     REJECTED,
@@ -52,6 +54,14 @@ class ClassifyTests(unittest.TestCase):
 
     def test_json_surrounded_by_prose_still_parses(self):
         passed, _ = state.classify("json", 'Here you go:\n{"status": "PASS"}\nDone.')
+        self.assertTrue(passed)
+
+    def test_json_with_trailing_brace_in_prose(self):
+        passed, _ = state.classify("json", 'Result: {"status": "PASS"} end of block }')
+        self.assertTrue(passed)
+
+    def test_json_with_stray_brace_before(self):
+        passed, _ = state.classify("json", 'see {note} then {"status": "PASS"}')
         self.assertTrue(passed)
 
     def test_non_json_output_is_a_failure_not_a_crash(self):
@@ -145,6 +155,74 @@ class AuditChainTests(unittest.TestCase):
         with self.assertRaises(StateError):
             self.run.record(self.chain, AUDITOR, CLEAN)
 
+    def test_abort_closes_a_running_run(self):
+        self.run.abort()
+        self.assertEqual(self.run.status, ABORTED)
+        self.assertIn(self.run.status, state.TERMINAL)
+
+    def test_abort_closes_a_run_at_the_gate(self):
+        self.run.record(self.chain, "Architect Advisor", "the plan")
+        self.run.record(self.chain, "Bug Fixer", "the diff")
+        self.assertEqual(self.run.status, AWAITING_APPROVAL)
+        self.run.abort()
+        self.assertEqual(self.run.status, ABORTED)
+        self.assertIsNone(self.run.gate_reason)
+
+    def test_abort_is_refused_on_a_finished_run(self):
+        self.run.abort()
+        with self.assertRaises(StateError):
+            self.run.abort()
+
+    def test_blocked_reply_stops_any_step_not_only_repeat_steps(self):
+        self.run.record(self.chain, "Architect Advisor", "BLOCKED - cannot read the files")
+        self.assertEqual(self.run.status, BLOCKED)
+        self.assertEqual(self.run.step_index, 0)
+
+    def test_decorated_blocked_lines_still_stop_the_run(self):
+        for reply in ("**BLOCKED**", "**BLOCKED** - need a path", "> BLOCKED."):
+            with self.subTest(reply=reply):
+                run = state.start(self.chain, "task", self.runs_dir)
+                run.record(self.chain, "Architect Advisor", reply)
+                self.assertEqual(run.status, BLOCKED)
+
+    def test_blocked_none_in_a_state_block_is_not_a_stop(self):
+        self.run.record(self.chain, "Architect Advisor", "STATE\nBLOCKED: none\nNext: apply")
+        self.assertEqual(self.run.status, RUNNING)
+
+    def test_blocked_line_after_a_summary_still_stops_the_run(self):
+        self.run.record(self.chain, "Architect Advisor", "Summary of what I read.\nBLOCKED - need a path")
+        self.assertEqual(self.run.status, BLOCKED)
+
+    def test_prose_that_mentions_blocked_does_not_stop_the_run(self):
+        self.run.record(self.chain, "Architect Advisor", "Nothing is blocked; BLOCKED users are handled.")
+        self.assertEqual(self.run.status, RUNNING)
+        self.assertEqual(self.run.step_index, 1)
+
+    def test_blocked_run_can_resume_at_the_same_step(self):
+        self.run.record(self.chain, "Architect Advisor", "BLOCKED - need a path")
+        self.run.resume()
+        self.assertEqual(self.run.status, RUNNING)
+        self.assertEqual(self.run.step_index, 0)
+        self.assertEqual(self.run.pending_agents(self.chain), ["Architect Advisor"])
+
+    def test_blocked_run_can_be_aborted(self):
+        self.run.record(self.chain, "Architect Advisor", "BLOCKED - need a path")
+        self.run.abort()
+        self.assertEqual(self.run.status, ABORTED)
+
+    def test_resume_is_refused_when_the_run_is_not_blocked(self):
+        with self.assertRaises(StateError):
+            self.run.resume()
+
+    def test_old_state_file_with_unknown_field_still_loads(self):
+        import json
+        path = self.run.state_path(self.runs_dir)
+        self.run.save(self.runs_dir)
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["field_from_a_future_version"] = 1
+        path.write_text(json.dumps(data), encoding="utf-8")
+        self.assertEqual(Run.load(self.runs_dir).run_id, self.run.run_id)
+
     def test_approving_when_no_gate_is_open_is_refused(self):
         with self.assertRaises(StateError):
             self.run.approve(self.chain)
@@ -194,3 +272,88 @@ class PipelineChainTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DesignChainTests(unittest.TestCase):
+    """The next phase is decided in code, not by the main session's memory."""
+
+    LEAD = "Design Lead"
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.runs_dir = Path(self.temp.name)
+        self.addCleanup(self.temp.cleanup)
+        self.chain = chains.DESIGN
+        self.run = state.start(self.chain, "expense tracker", self.runs_dir)
+
+    def test_marker_in_prose_of_a_question_reply_does_not_advance(self):
+        self.run.record(self.chain, self.LEAD, "QUESTIONS\nAfter this I will report PHASE DONE.")
+        self.assertEqual(self.run.step_index, 0)
+        self.assertEqual(self.run.status, RUNNING)
+
+    def test_question_round_stays_on_the_same_phase(self):
+        self.run.record(self.chain, self.LEAD, "QUESTIONS\n1. Which OS?")
+        self.assertEqual(self.run.status, RUNNING)
+        self.assertEqual(self.run.step_index, 0)
+        self.assertEqual(self.run.pending_agents(self.chain), [self.LEAD])
+
+    def test_phase_done_moves_to_the_next_phase(self):
+        self.run.record(self.chain, self.LEAD, "PHASE DONE\nSTATE ...")
+        self.assertEqual(self.run.step_index, 1)
+        self.assertIn("Phase B", self.chain.steps[self.run.step_index].instruction)
+
+    def test_package_opens_the_final_gate(self):
+        for _ in range(3):
+            self.run.record(self.chain, self.LEAD, "PHASE DONE")
+        self.run.record(self.chain, self.LEAD, "PACKAGE\nDESIGN.md written")
+        self.assertEqual(self.run.status, AWAITING_APPROVAL)
+        self.assertTrue(self.run.gate_is_final)
+        self.run.approve(self.chain)
+        self.assertEqual(self.run.status, DONE)
+
+    def test_blocked_reply_stops_the_run(self):
+        self.run.record(self.chain, self.LEAD, "BLOCKED - audit verdict is Blocked")
+        self.assertEqual(self.run.status, BLOCKED)
+        with self.assertRaises(StateError):
+            self.run.record(self.chain, self.LEAD, "PHASE DONE")
+
+    def test_blocked_rounds_count_toward_the_cap(self):
+        self.run.record(self.chain, self.LEAD, "BLOCKED - need an answer")
+        self.assertEqual(self.run.rounds, 1)
+        self.run.resume()
+        self.run.record(self.chain, self.LEAD, "BLOCKED - still need it")
+        self.assertEqual(self.run.rounds, 2)
+
+    def test_blocked_reply_at_the_round_cap_is_exhausted_not_blocked(self):
+        for _ in range(self.chain.max_rounds - 1):
+            self.run.record(self.chain, self.LEAD, "QUESTIONS")
+        self.run.record(self.chain, self.LEAD, "BLOCKED - need an answer")
+        self.assertEqual(self.run.status, EXHAUSTED)
+
+    def test_round_cap_stops_endless_question_rounds(self):
+        for _ in range(self.chain.max_rounds):
+            self.run.record(self.chain, self.LEAD, "QUESTIONS")
+        self.assertEqual(self.run.status, EXHAUSTED)
+
+    def test_rounds_survive_a_save_and_load(self):
+        self.run.record(self.chain, self.LEAD, "QUESTIONS")
+        self.run.save(self.runs_dir)
+        reloaded = Run.load(self.runs_dir)
+        self.assertEqual(reloaded.rounds, 1)
+
+
+class MarkerTests(unittest.TestCase):
+    MARKERS = ("PHASE DONE",)
+
+    def test_marker_on_its_own_line_counts(self):
+        self.assertTrue(state.has_marker("summary\nPHASE DONE\nSTATE ...", self.MARKERS))
+
+    def test_markdown_decoration_is_tolerated(self):
+        self.assertTrue(state.has_marker("**PHASE DONE**", self.MARKERS))
+        self.assertTrue(state.has_marker("> PHASE DONE.", self.MARKERS))
+
+    def test_marker_mentioned_in_prose_does_not_count(self):
+        self.assertFalse(state.has_marker("Questions first; I will say PHASE DONE later.", self.MARKERS))
+
+    def test_marker_inside_a_state_line_does_not_count(self):
+        self.assertFalse(state.has_marker("Next phase: PHASE DONE pending", self.MARKERS))

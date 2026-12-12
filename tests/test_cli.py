@@ -45,6 +45,26 @@ class CliTests(unittest.TestCase):
         self.assertIn("PROMPT<<<", output)
         self.assertIn("harden env_guard.py", output)
 
+    def test_blocked_run_resumes_and_can_be_aborted(self):
+        self.start_audit()
+        _, output = run(
+            "record", "--agent", "Architect Advisor", "--text", "BLOCKED - need a path",
+            runs_dir=self.runs_dir,
+        )
+        self.assertEqual(field(output, "STATUS"), "BLOCKED")
+        self.assertIn("resume", field(output, "NOTE"))
+        _, output = run("resume", runs_dir=self.runs_dir)
+        self.assertEqual(field(output, "STATUS"), "RUNNING")
+        self.assertEqual(field(output, "NEXT_AGENTS"), "Architect Advisor")
+        run("record", "--agent", "Architect Advisor", "--text", "BLOCKED - still stuck", runs_dir=self.runs_dir)
+        _, output = run("abort", "--reason", "user stopped", runs_dir=self.runs_dir)
+        self.assertEqual(field(output, "STATUS"), "ABORTED")
+
+    def test_list_shows_the_round_cap_and_repeat_steps(self):
+        _, output = run("list", runs_dir=self.runs_dir)
+        self.assertIn("MAX_ROUNDS=8", output)
+        self.assertIn("repeat until: PHASE DONE", output)
+
     def test_record_advances_to_the_next_agent(self):
         self.start_audit()
         code, output = run(

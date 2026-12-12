@@ -29,4 +29,4 @@ A visible banner "DEMO — sample data, not the real system"; no real data, cred
 No `http://` or `https://` loads (grep), no `fetch`, `XMLHttpRequest` or URL `import`; no console errors; every screen reachable by keyboard; labels and names match the UI spec and the Structure diagram; the R-coverage panel is complete; file size under 1 MB. Run these checks yourself before returning the demo and fix every hit; the grep also matches visible words such as "fetched", so reword them.
 
 ## Delivery
-Return the demo in its own reply, separate from `DESIGN.md`, and keep it compact (shared CSS, no long comments). Write `my-project/<subproject>/demo/demo.html` only after the Rule 3 approval in step 11.
+Under `/project-design` the main session builds the demo from STATE #3 and DESIGN.md, never the Design Lead, so no subagent reply carries it. Keep it compact (shared CSS, no long comments). Write `my-project/<subproject>/demo/demo.html` only after the Rule 3 approval in step 11.

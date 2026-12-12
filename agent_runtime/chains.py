@@ -3,9 +3,10 @@
 Nothing here calls a model. These objects only describe order and stop
 conditions; `state.py` walks them and Claude Code performs each step.
 
-The two chains mirror the existing slash commands so both surfaces behave the
-same way: `audit` mirrors `.claude/commands/audit-chain.md`, and `pipeline`
-mirrors the Web App Lead orchestration used by `/focus-project`.
+The chains mirror the existing slash commands so both surfaces behave the
+same way: `audit` mirrors `.claude/commands/audit-chain.md`, `pipeline`
+mirrors the Web App Lead orchestration used by `/focus-project`, and `design`
+drives the Design Lead phases for `/project-design`.
 """
 
 from __future__ import annotations
@@ -23,12 +24,16 @@ class Step:
                  and the string says what is being approved.
     verdict:     if set, this stage decides PASS/FAIL and can restart the
                  chain. Either "audit" or "json" — see state.classify.
+    repeat_until: if set, the step repeats (a question round) until the
+                 output contains one of these markers; only then does the
+                 run move on. Empty means one report settles the step.
     """
 
     agents: tuple[str, ...]
     instruction: str
     gate: str | None = None
     verdict: str | None = None
+    repeat_until: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -40,6 +45,8 @@ class Chain:
     steps: tuple[Step, ...]
     max_passes: int = 3
     final_gate: str | None = None
+    # Cap on repeat rounds across the whole run; 0 means no cap.
+    max_rounds: int = 0
 
 
 AUDIT = Chain(
@@ -112,7 +119,43 @@ PIPELINE = Chain(
 )
 
 
-CHAINS: dict[str, Chain] = {chain.name: chain for chain in (AUDIT, PIPELINE)}
+_DESIGN_WRITE = (
+    " Write your sections into the DESIGN.md path you were given (first line"
+    " `Status: Draft`); reply with a short summary and the STATE block only."
+)
+
+DESIGN = Chain(
+    name="design",
+    description="Design Lead phases A -> B -> C1 -> C2, one phase per reply.",
+    max_passes=1,
+    max_rounds=8,
+    final_gate="Approve DESIGN.md (Status: Draft -> Approved) and write the demo",
+    steps=(
+        Step(
+            agents=("Design Lead",),
+            instruction="Run Phase A (steps 1-4), ending with PHASE DONE." + _DESIGN_WRITE,
+            repeat_until=("PHASE DONE",),
+        ),
+        Step(
+            agents=("Design Lead",),
+            instruction="Continue to Phase B (steps 5-6), ending with PHASE DONE." + _DESIGN_WRITE,
+            repeat_until=("PHASE DONE",),
+        ),
+        Step(
+            agents=("Design Lead",),
+            instruction="Continue to Phase C1 (step 7), ending with PHASE DONE." + _DESIGN_WRITE,
+            repeat_until=("PHASE DONE",),
+        ),
+        Step(
+            agents=("Design Lead",),
+            instruction="Continue to Phase C2 (steps 8-9), ending with PACKAGE." + _DESIGN_WRITE,
+            repeat_until=("PACKAGE",),
+        ),
+    ),
+)
+
+
+CHAINS: dict[str, Chain] = {chain.name: chain for chain in (AUDIT, PIPELINE, DESIGN)}
 
 
 def get(name: str) -> Chain:

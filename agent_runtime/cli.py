@@ -6,6 +6,8 @@ result without guessing. Long text is wrapped in `<<<` / `>>>` markers.
     python -m agent_runtime start audit "harden env_guard.py"
     python -m agent_runtime record --agent "Architect Advisor" --output-file plan.md
     python -m agent_runtime approve
+    python -m agent_runtime abort --reason "why"
+    python -m agent_runtime resume
     python -m agent_runtime status
     python -m agent_runtime list
     python -m agent_runtime validate
@@ -18,15 +20,18 @@ import sys
 from pathlib import Path
 
 from . import audit, chains, registry, report, state, transcript
-from .state import AWAITING_APPROVAL, RUNNING, TERMINAL, Run, StateError
+from .state import AWAITING_APPROVAL, BLOCKED, RUNNING, TERMINAL, Run, StateError
 
 NEXT_STEP_HINT = {
     state.DONE: "Chain complete. Report the result to the user.",
     state.STALLED: "Findings repeated across passes. Stop and show the user the "
     "repeated findings verbatim; do not start another pass.",
-    state.EXHAUSTED: "Pass cap reached while still failing. Stop and report the "
+    state.EXHAUSTED: "Pass or round cap reached while still unfinished. Stop and report the "
     "remaining findings to the user.",
     state.REJECTED: "User rejected the gate. Stop; do not apply anything.",
+    state.BLOCKED: "The agent reported BLOCKED. Show its reason and options to "
+    "the user and stop. After the user answers, run `resume`; or run `abort`.",
+    state.ABORTED: "Run aborted by the user. Stop; do not invoke any more agents.",
 }
 
 
@@ -54,6 +59,8 @@ def render(run: Run, chain: chains.Chain, runs_dir: Path) -> str:
         f"STATUS={run.status}",
         f"PASS={run.pass_number}/{chain.max_passes}",
     ]
+    if chain.max_rounds:
+        lines.append(f"ROUND={run.rounds}/{chain.max_rounds}")
 
     if run.status == RUNNING:
         step = run.current_step(chain)
@@ -78,7 +85,7 @@ def render(run: Run, chain: chains.Chain, runs_dir: Path) -> str:
     for finding in run.findings:
         lines.append(f"FINDING={finding}")
 
-    if run.status in TERMINAL:
+    if run.status in TERMINAL or run.status == BLOCKED:
         lines.append(f"NOTE={NEXT_STEP_HINT[run.status]}")
 
     lines.append(f"LEDGER={run.ledger_path(runs_dir)}")
@@ -146,6 +153,26 @@ def cmd_reject(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_abort(args: argparse.Namespace) -> int:
+    run = Run.load(args.runs_dir, args.run)
+    chain = chains.get(run.chain)
+    run.abort()
+    run.save(args.runs_dir)
+    transcript.append(run.ledger_path(args.runs_dir), "abort", reason=args.reason or "")
+    print(render(run, chain, args.runs_dir))
+    return 0
+
+
+def cmd_resume(args: argparse.Namespace) -> int:
+    run = Run.load(args.runs_dir, args.run)
+    chain = chains.get(run.chain)
+    run.resume()
+    run.save(args.runs_dir)
+    transcript.append(run.ledger_path(args.runs_dir), "resume")
+    print(render(run, chain, args.runs_dir))
+    return 0
+
+
 def cmd_status(args: argparse.Namespace) -> int:
     run = Run.load(args.runs_dir, args.run)
     print(render(run, chains.get(run.chain), args.runs_dir))
@@ -159,6 +186,8 @@ def cmd_list(args: argparse.Namespace) -> int:
         print(f"CHAIN={chain.name}")
         print(f"  DESCRIPTION={chain.description}")
         print(f"  MAX_PASSES={chain.max_passes}")
+        if chain.max_rounds:
+            print(f"  MAX_ROUNDS={chain.max_rounds}")
         if chain.final_gate:
             print(f"  FINAL_GATE={chain.final_gate}")
         for index, step in enumerate(chain.steps, start=1):
@@ -167,6 +196,8 @@ def cmd_list(args: argparse.Namespace) -> int:
                 marks.append(f"gate: {step.gate}")
             if step.verdict:
                 marks.append(f"verdict: {step.verdict}")
+            if step.repeat_until:
+                marks.append(f"repeat until: {' | '.join(step.repeat_until)}")
             suffix = f"  [{'; '.join(marks)}]" if marks else ""
             print(f"  STEP{index}={'|'.join(step.agents)}{suffix}")
     return 0
@@ -265,6 +296,15 @@ def build_parser() -> argparse.ArgumentParser:
     reject.add_argument("--run")
     reject.set_defaults(func=cmd_reject)
 
+    abort = sub.add_parser("abort", help="close a run that is still open")
+    abort.add_argument("--run")
+    abort.add_argument("--reason", help="why the run is closed (logged in the ledger)")
+    abort.set_defaults(func=cmd_abort)
+
+    resume = sub.add_parser("resume", help="continue a BLOCKED run after the user answered")
+    resume.add_argument("--run")
+    resume.set_defaults(func=cmd_resume)
+
     status = sub.add_parser("status", help="show where a run stands")
     status.add_argument("--run")
     status.set_defaults(func=cmd_status)
@@ -304,6 +344,6 @@ def main(argv: list[str] | None = None) -> int:
         args.run = None
     try:
         return args.func(args)
-    except (StateError, KeyError, FileNotFoundError, ValueError) as error:
+    except (StateError, KeyError, FileNotFoundError, ValueError, TypeError) as error:
         print(f"ERROR={error}")
         return 2

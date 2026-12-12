@@ -49,6 +49,8 @@ See `.claude/commands/` for what those commands do on your behalf.
     python -m agent_runtime start audit "harden env_guard.py"
     python -m agent_runtime record --agent "Architect Advisor" --output-file plan.md
     python -m agent_runtime approve
+    python -m agent_runtime abort --reason "why"
+    python -m agent_runtime resume
     python -m agent_runtime status
     python -m agent_runtime audit
 
@@ -71,6 +73,23 @@ Every command prints `KEY=value` lines, with long text wrapped in `<<<` /
                                                                    |
                                              [gate: write to disk] -+
 
+`design` — mirrors `/project-design`; the Design Lead runs one phase per reply:
+
+    Design Lead A -> B -> C1 -> C2 -> [final gate: approve DESIGN.md]
+
+A step with `repeat_until` stays on the same phase (a question round) until a
+whole line of the reply is its marker (`PHASE DONE`, or `PACKAGE` for C2). A
+marker that is only mentioned in prose does not count. `Chain.max_rounds` caps
+the rounds (`ROUND=n/max` in the status block); at the cap the run is
+`EXHAUSTED`.
+
+## Statuses
+
+`RUNNING`, `AWAITING_APPROVAL`, then one of: `DONE`, `STALLED`, `EXHAUSTED`,
+`REJECTED`, `ABORTED` (closed with `abort`), or `BLOCKED`. A reply with a line
+that is `BLOCKED` or `BLOCKED - reason` stops any step; `BLOCKED` is not final: after the user answers,
+`resume` continues at the same step, or `abort` closes the run.
+
 ## Verdicts
 
 A chain's last step decides PASS or FAIL. Two modes, both in `state.classify`:
@@ -86,7 +105,7 @@ the pass cap is reached (`EXHAUSTED`).
 
     python -m agent_runtime audit
 
-Runs nine deterministic checks over every file, runs the test suite, and writes
+Runs ten deterministic checks over every file, runs the test suite, and writes
 a self-contained `audit-report.html`:
 
 | Check | Catches |
@@ -96,6 +115,7 @@ a self-contained `audit-report.html`:
 | Command index | a command that exists but is undocumented, or vice versa |
 | Hook wiring | a hook script nothing references, or a settings file naming a script that is not there (reads `settings.local.json` too; a script launched from outside, such as by an OS protocol handler, opts out with a `hook-wiring: external` comment) |
 | Chain wiring | a chain naming a missing or retired agent |
+| Agent lessons | an active persona with no `## Lessons` section, a lesson file over 30 lines, with PII, or with no matching agent |
 | Python syntax | anything that will not parse |
 | Doc links | relative markdown links pointing at deleted files |
 | Git hygiene | `.env`, databases, logs or PDFs tracked in git |
@@ -118,7 +138,7 @@ report.
 ## Layout
 
     registry.py    parse .claude/agents/*.md into Agent objects
-    chains.py      the two chains, declared as plain data
+    chains.py      the three chains (audit, pipeline, design), declared as plain data
     state.py       the state machine: gates, pass cap, stagnation stop
     transcript.py  append-only JSONL ledger
     audit.py       the deterministic whole-project checks
@@ -129,6 +149,6 @@ report.
 
     python -m unittest discover -s tests -t .
 
-129 tests, no network, no API key, nothing to pay for. `test_chains.py` checks
+The suite needs no network, no API key, nothing to pay for. `test_chains.py` checks
 every agent named by a chain still exists in `.claude/agents/`, which is what
 catches a renamed persona before a run does.

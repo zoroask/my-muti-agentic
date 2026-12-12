@@ -7,9 +7,12 @@ next; you invoke it as a Claude Code subagent, then report its output back.
 ## Usage
 - `/run-agents audit "<task>"` — Architect Advisor → Bug Fixer → PA Right-Hand
 - `/run-agents pipeline "<description>"` — Planner → both Coders → Reviewer
+- `/run-agents design "<idea>"` — Design Lead phases A → B → C1 → C2 (used by `/project-design`)
 - `/run-agents status` — where the current run stands
 - `/run-agents list` — available chains and their steps
 - `/run-agents validate` — check every chain against `.claude/agents/`
+- `/run-agents resume` — continue a BLOCKED run after the user answered (`python -m agent_runtime resume`)
+- `/run-agents abort` — close a run that is still open (`python -m agent_runtime abort --reason "<why>"`)
 
 ## Steps
 1. Ask the user for the task if it was not given as an argument.
@@ -34,9 +37,13 @@ next; you invoke it as a Claude Code subagent, then report its output back.
    - `DONE` — report the result to the user.
    - `STALLED` — the same findings repeated across passes. Report every
      `FINDING=` line verbatim and state that the chain stalled.
-   - `EXHAUSTED` — the pass cap was reached while still failing. Report the
-     remaining `FINDING=` lines verbatim.
+   - `EXHAUSTED` — the pass or round cap was reached. Report the remaining
+     `FINDING=` lines verbatim if there are any; otherwise say which cap.
    - `REJECTED` — stop; apply nothing.
+   - `ABORTED` — the run was closed by hand; stop.
+   - `BLOCKED` — the agent replied BLOCKED. Show its reason and options and
+     stop. After the user answers, run `python -m agent_runtime resume` and go
+     back to step 3, or run `abort`.
 
 ## Rules
 - Never invoke an agent the runtime did not name. `record` will refuse an
