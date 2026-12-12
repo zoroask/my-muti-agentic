@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>my-tax demo</title>
+<style>
+:root{--bg:#121212;--surface:#262626;--text:#d0d0d0;--muted:#8a8a8a;--accent:#5fafff;--ok:#5fd787;--warn:#ffaf00;--bad:#ff5f5f;
+--mono:"Cascadia Mono","Consolas","Leelawadee UI","Tahoma","Noto Sans Thai Looped",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 var(--mono);padding:12px 16px 40px}
+.banner{background:var(--warn);color:#000;font-weight:700;padding:6px 10px;text-align:center}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+button{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--muted);padding:3px 10px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+#tour{border:1px dashed var(--accent);padding:8px 12px;margin-bottom:10px}
+#tour h2{margin:0 0 4px;font-size:1em;color:var(--accent)}
+.rtag{color:var(--ok)}
+.term{max-width:920px;border:1px solid var(--muted);background:var(--bg);padding:8px}
+.title{border-bottom:1px solid var(--muted);padding-bottom:4px;margin-bottom:6px;color:var(--accent)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:720px){.grid{grid-template-columns:1fr}}
+.pane{background:var(--surface);padding:6px 10px;border:1px solid var(--muted)}
+.pane h3{margin:0 0 4px;font-size:.95em;color:var(--accent)}
+label{display:flex;justify-content:space-between;gap:8px;align-items:center;margin:2px 0}
+input,select{font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--muted);width:11em;padding:1px 4px}
+input[aria-invalid=true]{border-color:var(--bad)}
+.ln{display:flex;justify-content:space-between;gap:8px}
+.mut{color:var(--muted)} .ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)}
+.hl{outline:2px solid var(--accent);outline-offset:2px}
+#msg{margin-top:6px;min-height:1.5em;border-top:1px solid var(--muted);padding-top:4px}
+#help{margin-top:4px;color:var(--muted)}
+pre{margin:0;white-space:pre-wrap;user-select:text}
+table{border-collapse:collapse;width:100%;font-size:.95em}
+th,td{border:1px solid var(--muted);padding:2px 6px;text-align:left;vertical-align:top}
+section{max-width:920px;margin-top:14px}
+h2.sec{font-size:1em;color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="banner" role="note">DEMO — sample data, not the real system · เดโมนี้ใช้ข้อมูลตัวอย่าง ไม่ใช่ระบบจริง · ตัวเลขภาษีทั้งหมดถูกปิดเป็น xx,xxx</div>
+<div class="bar" role="group" aria-label="mode">
+  <button id="bTour" aria-pressed="true">ทัวร์นำทาง (Tour)</button>
+  <button id="bFree" aria-pressed="false">ลองเอง (Free)</button>
+  <span class="mut">ทุกหน้าจอใช้คีย์บอร์ดได้: Tab, ลูกศร, Enter, S, C, Esc, Q</span>
+</div>
+
+<div id="tour" aria-live="polite">
+  <h2 id="tTitle"></h2><div id="tText"></div>
+  <div class="rtag" id="tR"></div>
+  <div style="margin-top:6px"><button id="tBack">&lt; Back</button> <button id="tNext">Next &gt;</button> <span class="mut" id="tCount"></span></div>
+</div>
+
+<div class="term" id="term">
+  <div class="title">my-tax: ภาษีเงินได้บุคคลธรรมดา <span class="mut">(TaxApp · TUI · Textual · dark · 256 colours)</span></div>
+
+  <div id="scMain">
+    <label id="yearBox">ปีภาษี (YearSelect)
+      <select id="year" aria-label="ปีภาษี"><option>2024</option><option>2025</option><option selected>2026</option></select>
+    </label>
+    <div class="grid">
+      <div>
+        <div class="pane" id="salBox"><h3>ข้อมูลรายได้ (SalaryForm)</h3>
+          <label>เงินเดือนต่อเดือน <input id="sal" value="50,000" inputmode="decimal"></label>
+          <label>จำนวนเดือน <input id="mon" value="12" inputmode="numeric"></label>
+          <label>รายได้อื่น 40(1)/ปี <input id="oth" value="0" inputmode="decimal"></label>
+        </div>
+        <div class="pane" id="dedBox" style="margin-top:8px"><h3>ลดหย่อน (DeductionForm)</h3>
+          <label>ส่วนตัว <input id="d0" placeholder="xx,xxx"></label>
+          <label>คู่สมรส <input id="d1" placeholder="xx,xxx"></label>
+          <label>บุตร <input id="d2" placeholder="xx,xxx"></label>
+          <label>บิดามารดา <input id="d3" placeholder="xx,xxx"></label>
+          <label>ประกันสังคม <input id="d4" placeholder="xx,xxx"></label>
+          <label>ประกันชีวิต <input id="d5" placeholder="xx,xxx"></label>
+          <label>กองทุนสำรองเลี้ยงชีพ <input id="d6" placeholder="xx,xxx"></label>
+          <div class="mut">ช่องว่างนับเป็น 0 · เพดานในเดโมเป็นค่าสมมติ ไม่ใช่เพดานจริง</div>
+        </div>
+      </div>
+      <div>
+        <div class="pane" id="resBox"><h3>ผลคำนวณ (ResultPane)</h3>
+          <div class="ln"><span>เงินได้ 40(1) ทั้งปี</span><span id="rInc">-</span></div>
+          <div class="ln" id="expBox"><span>หักค่าใช้จ่าย (ExpenseDeductionLine)</span><span id="rExp">-</span></div>
+          <div class="ln"><span>หักลดหย่อน</span><span id="rDed">-</span></div>
+          <div class="ln"><span>เงินได้สุทธิ</span><span id="rNet">-</span></div>
+          <div class="ln"><span>ภาษีที่ต้องชำระ</span><span id="rTax">-</span></div>
+        </div>
+        <div class="pane" id="brBox" style="margin-top:8px"><h3>ขั้นภาษี (BracketTable)</h3>
+          <table><tr><th>ช่วง</th><th>อัตรา</th><th>เงินได้</th><th>ภาษี</th></tr>
+          <tr><td>ขั้น 1</td><td id="b1">-</td><td id="b2">-</td><td id="b3">-</td></tr>
+          <tr><td>ขั้น 2</td><td id="b4">-</td><td id="b5">-</td><td id="b6">-</td></tr>
+          <tr><td>ขั้น ...</td><td>-</td><td>-</td><td>-</td></tr></table>
+        </div>
+        <div class="pane" id="srcBox" style="margin-top:8px"><h3>แหล่งข้อมูล (SourceLine)</h3>
+          <div id="src" class="mut">กรมสรรพากร, ปี 2026, ตรวจเมื่อ &lt;date&gt; · ตัวอย่างสาธิต ยังไม่มีตารางที่ตรวจแล้ว</div>
+        </div>
+      </div>
+    </div>
+    <div id="msg" role="status" aria-live="polite"><span class="mut">MessageLine: -</span></div>
+    <div id="help">HelpBar: Tab ถัดไป | ↑↓ เลือกปี | Enter คำนวณ | S สรุป | Q ออก (S และ Q ทำงานเมื่อไม่ได้พิมพ์อยู่ในช่องกรอก)
+      <button id="bCalc">Enter คำนวณ</button> <button id="bSum">S สรุป</button> <button id="bQuit">Q ออก</button></div>
+  </div>
+
+  <div id="scSum" hidden>
+    <div class="pane"><h3>สรุปผล (SummaryView)</h3><pre id="sumText" tabindex="0"></pre></div>
+    <div id="sumMsg" class="mut" style="margin-top:6px">เลือกข้อความเพื่อคัดลอก; พิมพ์ผ่านระบบปฏิบัติการได้ (A13)</div>
+    <div id="help2" class="mut" style="margin-top:4px">HelpBar: C คัดลอก | Esc กลับ <button id="bCopy">C คัดลอก</button> <button id="bBack">Esc กลับ</button></div>
+  </div>
+
+  <div id="scExit" hidden>
+    <div class="pane"><h3>ออกจากโปรแกรม</h3>ออกแล้ว — ไม่มีการบันทึกข้อมูลใดๆ (C3) <button id="bRestart">เริ่มใหม่ (เดโมเท่านั้น)</button></div>
+  </div>
+</div>
+
+<section>
+  <h2 class="sec">R-coverage (ทุกข้อกำหนดอยู่ในเดโมหรืออยู่ในแผง "Not in demo")</h2>
+  <table>
+    <tr><th>R</th><th>แสดงที่</th><th>สถานะในเดโม</th></tr>
+    <tr><td>R1</td><td>ResultPane</td><td>แสดง (ตัวเลขภาษีปิดเป็น xx,xxx)</td></tr>
+    <tr><td>R2</td><td>YearSelect (2024–2026)</td><td>แสดง (ตัวเลือกปี ไม่มีกฎของแต่ละปี)</td></tr>
+    <tr><td>R3</td><td>SalaryForm (40(1) เงินเดือนรายเดือน ไม่มี 40(2))</td><td>แสดง</td></tr>
+    <tr><td>R4</td><td>DeductionForm (7 ช่อง)</td><td>แสดง (เพดานสาธิต)</td></tr>
+    <tr><td>R6</td><td>SourceLine</td><td>แสดงเฉพาะป้าย</td></tr>
+    <tr><td>R7</td><td>ResultPane, BracketTable</td><td>แสดง (ปิดตัวเลข)</td></tr>
+    <tr><td>R8</td><td>SummaryScreen (กด S, C คัดลอก)</td><td>แสดง</td></tr>
+    <tr><td>R9</td><td>MessageLine, ✗ และ !</td><td>แสดง (กฎตรวจสาธิต)</td></tr>
+    <tr><td>R10</td><td>ExpenseDeductionLine</td><td>แสดง (ปิดตัวเลข)</td></tr>
+  </table>
+  <h2 class="sec">Not in demo</h2>
+  <table>
+    <tr><th>R / เรื่อง</th><th>เหตุผล</th></tr>
+    <tr><td>R5 หนึ่งคน</td><td>ไม่มีอะไรให้แสดง (ไม่มีรายชื่อผู้ใช้)</td></tr>
+    <tr><td>R6 ตารางต่อปีที่ตรวจกับกรมสรรพากร</td><td>ยังไม่มีข้อมูลที่ตรวจแล้ว (A1, A2, A18)</td></tr>
+    <tr><td>R1 ความถูกต้องเทียบตัวอย่างของกรมสรรพากร</td><td>เดโมไม่คำนวณภาษีจริง พิสูจน์ไม่ได้ (OQ1, OQ4)</td></tr>
+    <tr><td>เพดานลดหย่อนจริงและรายการต่อปี</td><td>มาจากตารางที่ยังไม่ตรวจ (A17)</td></tr>
+  </table>
+  <p class="mut">เดโมนี้เป็นต้นแบบเพื่อนำเสนอการออกแบบ ไม่ใช่ซอฟต์แวร์ที่ใช้งานได้ ไม่ได้พิสูจน์ความเป็นไปได้หรือประมาณการเวลา</p>
+</section>
+
+<script>
+(function(){
+"use strict";
+var $=function(i){return document.getElementById(i)};
+var names=["ส่วนตัว","คู่สมรส","บุตร","บิดามารดา","ประกันสังคม","ประกันชีวิต","กองทุนสำรองเลี้ยงชีพ"];
+var DEMO_CAP=999999;
+var screen="main", last=null, mode="tour", step=0;
+
+function num(v){v=String(v).replace(/,/g,"").trim();if(v==="")return null;return /^\d+(\.\d+)?$/.test(v)?Number(v):NaN}
+function fmt(n){return n.toLocaleString("en-US",{maximumFractionDigits:2})}
+function setMsg(kind,text){
+  var sym=kind==="bad"?"✗":kind==="warn"?"!":kind==="ok"?"✓":"";
+  var m=$("msg");m.innerHTML="";var s=document.createElement("span");
+  s.className=kind||"mut";s.textContent="MessageLine: "+(sym?sym+" ":"")+text;m.appendChild(s);
+}
+function mask(){["rExp","rDed","rNet","rTax"].forEach(function(i){$(i).textContent="-"});
+  ["b1","b2","b3","b4","b5","b6"].forEach(function(i){$(i).textContent="-"});$("rInc").textContent="-"}
+function clearInvalid(){["sal","mon","oth","d0","d1","d2","d3","d4","d5","d6"].forEach(function(i){$(i).removeAttribute("aria-invalid")})}
+function bad(id,text){$(id).setAttribute("aria-invalid","true");last=null;mask();setMsg("bad",text);$(id).focus()}
+
+function calc(){
+  clearInvalid();
+  var s=num($("sal").value);
+  if(s===null||isNaN(s)){return bad("sal","ช่องเงินเดือนต้องเป็นตัวเลข")}
+  var m=num($("mon").value);
+  if(m===null||isNaN(m)||Math.floor(m)!==m||m<1||m>12){return bad("mon","จำนวนเดือนต้องเป็นเลขเต็ม 1–12")}
+  var o=num($("oth").value);
+  if(isNaN(o)){return bad("oth","รายได้อื่นต้องเป็นตัวเลข")}
+  var capped=[];
+  for(var i=0;i<7;i++){
+    var v=num($("d"+i).value);
+    if(isNaN(v)){return bad("d"+i,"ช่อง"+names[i]+"ต้องเป็นตัวเลข")}
+    if(v!==null&&v>DEMO_CAP){capped.push(names[i])}
+  }
+  var income=s*m+(o||0);
+  $("rInc").textContent=fmt(income);
+  $("rExp").textContent="xx,xxx";$("rDed").textContent="xx,xxx";$("rNet").textContent="xxx,xxx";$("rTax").textContent="x,xxx ✓";
+  $("b1").textContent="xx%";$("b2").textContent="xx,xxx";$("b3").textContent="x,xxx";
+  $("b4").textContent="xx%";$("b5").textContent="xx,xxx";$("b6").textContent="x,xxx";
+  $("src").textContent="กรมสรรพากร, ปี "+$("year").value+", ตรวจเมื่อ <date> · ตัวอย่างสาธิต ยังไม่มีตารางที่ตรวจแล้ว";
+  last={year:$("year").value,income:income,capped:capped};
+  if(capped.length){setMsg("warn","ถึงเพดาน (ค่าเพดานสาธิต ไม่ใช่เพดานจริง): "+capped.join(", "))}
+  else{setMsg("ok","คำนวณแล้ว (ตัวอย่างสาธิต ตัวเลขภาษีปิดเป็น xx,xxx)")}
+}
+function show(sc){screen=sc;$("scMain").hidden=sc!=="main";$("scSum").hidden=sc!=="sum";$("scExit").hidden=sc!=="exit"}
+function summary(){
+  if(!last){setMsg("bad","ยังไม่มีผลที่ใช้ได้ กด Enter คำนวณก่อน");return}
+  $("sumText").textContent="my-tax — สรุปผล (ตัวอย่างสาธิต)\nปีภาษี: "+last.year+"\nเงินได้ 40(1) ทั้งปี: "+fmt(last.income)+"\nหักค่าใช้จ่าย: xx,xxx\nหักลดหย่อน: xx,xxx\nเงินได้สุทธิ: xxx,xxx\nภาษีที่ต้องชำระ: x,xxx\n"+(last.capped.length?"หมายเหตุ: ถึงเพดานสาธิต: "+last.capped.join(", ")+"\n":"")+"(ตัวเลขภาษีปิดไว้ — ไม่ใช่ผลคำนวณจริง)";
+  show("sum");$("sumMsg").textContent="เลือกข้อความเพื่อคัดลอก; พิมพ์ผ่านระบบปฏิบัติการได้ (A13)";$("sumText").focus()
+}
+function copy(){
+  var r=document.createRange();r.selectNodeContents($("sumText"));var sel=window.getSelection();sel.removeAllRanges();sel.addRange(r);
+  var ok=false;try{ok=document.execCommand("copy")}catch(e){ok=false}
+  $("sumMsg").textContent=ok?"✓ คัดลอกแล้ว":"เลือกข้อความแล้ว กด Ctrl+C เพื่อคัดลอก"
+}
+function reset(){
+  $("year").value="2026";$("sal").value="50,000";$("mon").value="12";$("oth").value="0";
+  for(var i=0;i<7;i++){$("d"+i).value=""}
+  clearInvalid();last=null;mask();setMsg("","-");show("main");
+  $("src").textContent="กรมสรรพากร, ปี 2026, ตรวจเมื่อ <date> · ตัวอย่างสาธิต ยังไม่มีตารางที่ตรวจแล้ว"
+}
+
+var HL=["yearBox","salBox","dedBox","resBox","expBox","brBox","srcBox","msg"];
+function hl(ids){HL.forEach(function(i){$(i).classList.remove("hl")});(ids||[]).forEach(function(i){$(i).classList.add("hl")})}
+
+var steps=[
+ {t:"1. เลือกปีภาษี",x:"ตัวเลือกปี 2024, 2025, 2026 (เลือกด้วยลูกศร ↑↓) แต่ละปีมีตารางกฎของตัวเอง ที่ต้องตรวจกับกรมสรรพากร",r:["R2","R6"],h:["yearBox"],run:function(){reset();$("year").focus()}},
+ {t:"2. กรอกเงินเดือนรายเดือน",x:"รองรับเฉพาะเงินเดือนและค่าจ้าง มาตรา 40(1) ไม่มีช่อง 40(2). รายได้ทั้งปี = เงินเดือน x จำนวนเดือน + รายได้อื่น",r:["R3"],h:["salBox"],run:function(){reset();$("sal").focus()}},
+ {t:"3. กรอกลดหย่อนส่วนบุคคล",x:"7 รายการ ช่องว่างนับเป็น 0. ตัวอย่างนี้ใส่กองทุนเกินเพดานสาธิต จึงขึ้นเครื่องหมาย !",r:["R4","R9"],h:["dedBox","msg"],run:function(){reset();$("d6").value="1,200,000";calc()}},
+ {t:"4. กด Enter เพื่อคำนวณ",x:"ผลขึ้นทางขวาแบบสด: รายได้ทั้งปี (คูณง่ายๆ จากที่กรอก) หักค่าใช้จ่าย 40(1) เงินได้สุทธิ ภาษี และรายขั้น ตัวเลขภาษีปิดเป็น xx,xxx เพราะยังไม่มีตารางที่ตรวจแล้ว",r:["R1","R7","R10"],h:["resBox","expBox","brBox"],run:function(){reset();calc()}},
+ {t:"5. แหล่งข้อมูลของตาราง",x:"ทุกผลต้องบอกแหล่งและวันที่ตรวจของตารางปีนั้น ปีที่ตารางยังไม่ตรวจจะถูกบล็อก ไม่ใช้ค่าเดา (A18)",r:["R6"],h:["srcBox"],run:function(){reset();calc()}},
+ {t:"6. เส้นทางข้อผิดพลาด",x:"พิมพ์ตัวอักษรในช่องเงินเดือนแล้วกด Enter: ขึ้น ✗ พร้อมข้อความ ไม่มีผลลัพธ์ (ไม่ใช้สีอย่างเดียว)",r:["R9"],h:["salBox","msg"],run:function(){reset();$("sal").value="abc";calc()}},
+ {t:"7. หน้าสรุปที่คัดลอกได้",x:"กด S ได้เมื่อมีผลที่ใช้ได้ แล้วกด C เพื่อคัดลอกข้อความ พิมพ์ผ่านระบบปฏิบัติการได้ (A13)",r:["R8"],h:[],run:function(){reset();calc();summary()}},
+ {t:"8. ออกจากโปรแกรม",x:"กด Q ออก ไม่มีการบันทึกข้อมูลข้ามเซสชัน (C3) และผู้ใช้คนเดียว (R5 ไม่มีหน้าจอของตัวเอง)",r:["R5"],h:[],run:function(){reset();show("exit")}}
+];
+function renderTour(){
+  var s=steps[step];$("tTitle").textContent=s.t;$("tText").textContent=s.x;
+  $("tR").textContent="แสดง: "+s.r.join(", ");$("tCount").textContent=(step+1)+" / "+steps.length;
+  $("tBack").disabled=step===0;$("tNext").disabled=step===steps.length-1;
+  s.run();hl(s.h)
+}
+function setMode(m){
+  mode=m;$("tour").hidden=m!=="tour";$("bTour").setAttribute("aria-pressed",m==="tour");$("bFree").setAttribute("aria-pressed",m==="free");
+  if(m==="tour"){renderTour()}else{hl([]);reset()}
+}
+$("bTour").onclick=function(){setMode("tour")};
+$("bFree").onclick=function(){setMode("free")};
+$("tBack").onclick=function(){if(step>0){step--;renderTour()}};
+$("tNext").onclick=function(){if(step<steps.length-1){step++;renderTour()}};
+$("bCalc").onclick=calc;$("bSum").onclick=summary;
+$("bQuit").onclick=function(){show("exit")};
+$("bCopy").onclick=copy;$("bBack").onclick=function(){show("main")};
+$("bRestart").onclick=function(){reset()};
+
+document.addEventListener("keydown",function(e){
+  var tag=(document.activeElement&&document.activeElement.tagName)||"";
+  var typing=tag==="INPUT"||tag==="SELECT"||tag==="TEXTAREA"||tag==="BUTTON";
+  if(screen==="main"){
+    if(e.key==="Enter"&&(tag==="INPUT"||tag==="SELECT")){e.preventDefault();calc();return}
+    if(!typing&&(e.key==="s"||e.key==="S")){e.preventDefault();summary();return}
+    if(!typing&&(e.key==="q"||e.key==="Q")){e.preventDefault();show("exit");return}
+    if(e.key==="Escape"&&tag==="INPUT"){document.activeElement.blur()}
+  }else if(screen==="sum"){
+    if(e.key==="c"||e.key==="C"){if(tag!=="BUTTON"){e.preventDefault();copy()}return}
+    if(e.key==="Escape"){e.preventDefault();show("main")}
+  }
+});
+$("year").addEventListener("change",function(){clearInvalid();last=null;mask();setMsg("","เปลี่ยนปีแล้ว กด Enter เพื่อคำนวณใหม่")});
+
+setMode("tour");
+})();
+</script>
+</body>
+</html>
