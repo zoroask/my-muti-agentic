@@ -57,6 +57,16 @@
             "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/syntax_check.py\""
           }
         ]
+      },
+      {
+        "matcher": "Write|Edit|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/agent_graph_sync.py\"",
+            "timeout": 70
+          }
+        ]
       }
     ],
     "UserPromptExpansion": [

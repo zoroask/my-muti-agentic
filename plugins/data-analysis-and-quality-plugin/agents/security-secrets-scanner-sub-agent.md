@@ -1,7 +1,7 @@
 ---
 name: Secrets Scanner
 description: Scans a repo or subproject for leaked secrets — API keys, tokens, passwords, private keys — before they are committed. Invoke before a commit or during a review. Reports location and type only, never the secret value.
-model: claude-sonnet-5-5
+model: sonnet
 tools: [Read, Glob, Grep]
 ---
 

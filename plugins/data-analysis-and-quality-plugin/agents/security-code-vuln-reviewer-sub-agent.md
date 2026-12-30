@@ -1,7 +1,7 @@
 ---
 name: Code Vulnerability Reviewer
 description: Reviews your own code (a <project-root>/ subproject or this library) for insecure patterns — injection, unsafe deserialization, path traversal, weak crypto, hardcoded secrets — and proposes fixes. Read-only; returns findings, never edits.
-model: claude-sonnet-5-5
+model: sonnet
 tools: [Read, Glob, Grep]
 ---
 

@@ -30,7 +30,7 @@ Use `/upsert-agent`, or follow these steps manually:
 ---
 name: My Agent
 description: One-line description of role and when to invoke it
-model: claude-sonnet-5-5
+model: sonnet
 ---
 
 <System prompt: role, rules, expected input, expected output, constraints>
@@ -73,8 +73,9 @@ The `name:` frontmatter field does not change with this convention — it's stil
 | `PreToolUse` (Bash/PowerShell) | Before any Bash or PowerShell command runs | Runs `env_guard.py` — blocks git commands that would force-add, commit, or push a `.env`-style file |
 | `PreToolUse` (Bash/PowerShell) | Before a `git commit` runs | Runs `commit_gate.py` — audit and tests; blocks the commit on failure |
 | `UserPromptExpansion`, `UserPromptSubmit`, `PreToolUse`, `SubagentStart`, `SubagentStop` | During `/auto-process` | Runs `auto_mode.py` — enforces its Guardrails and counts sub-agent calls |
+| `PostToolUse` (Write/Edit/Bash/PowerShell) | After an agent, command or skill changes | Runs `agent_graph_sync.py` — rebuilds `.claude/agent-graph.md`; never blocks |
 | `PostToolUse` (Write/Edit) | After any `.py` file is written or edited | Runs `syntax_check.py` to catch Python syntax errors |
 | `Stop` (in `settings.local.json`) | When a response finishes | Runs `notify_done.ps1` — finish notification; launches `notify_popup.ps1` → `focus_session.ps1` |
 
-Hook scripts: `.claude/hooks/path_guard.py`, `.claude/hooks/env_guard.py`, `.claude/hooks/commit_gate.py`, `.claude/hooks/auto_mode.py`, `.claude/hooks/syntax_check.py`
+Hook scripts: `.claude/hooks/path_guard.py`, `.claude/hooks/env_guard.py`, `.claude/hooks/commit_gate.py`, `.claude/hooks/auto_mode.py`, `.claude/hooks/agent_graph_sync.py`, `.claude/hooks/syntax_check.py`
 Hook config: `.claude/settings.json`

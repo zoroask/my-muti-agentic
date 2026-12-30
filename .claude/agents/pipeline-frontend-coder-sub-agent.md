@@ -1,7 +1,7 @@
 ---
 name: Web App Frontend Coder
 description: "[WEB APP AGENT] Expert frontend developer. Given a project plan JSON, generates all React/HTML/CSS files using === FILE === blocks. Invoke after Web App Lead, before Web App Reviewer."
-model: claude-sonnet-5-5
+model: sonnet
 tools: [Read, Glob, Grep]
 ---
 

@@ -24,6 +24,7 @@ Reusable prompt skills for this project.
 | `intent-guard-shield.md` | Prevent silent workarounds and false successes; enforce stop rules | "don't work around it", "no silent fallback" / "อย่าหาทางอ้อม", "ห้ามข้ามข้อจำกัด" |
 | `repo-security-audit.md` | Repo/subproject audit with [H]/[M]/[L] findings and optional GitHub issues | "audit the repo", "security check", "any leaked secrets" / "ตรวจความปลอดภัยโปรเจกต์", "มีข้อมูลรั่วไหมใน repo" |
 | `find-bugs.md` | Single-file bug scan with confirm-before-fix | "find bugs in this file" / "หาบั๊กในไฟล์นี้", "ไฟล์นี้มีบั๊กไหม" |
+| `code-map.md` | Map Python definitions and their users before changing code, then read only the lines that matter | "change this Python function", "what uses this function", "what breaks if I change this" / "แก้โค้ด python", "ฟังก์ชันนี้ใครเรียกใช้", "แก้ฟังก์ชันนี้แล้วกระทบอะไร" |
 | `improve-codebase-architecture.md` | Find shallow modules and propose deepening refactors | "improve architecture", "refactor opportunities" / "ปรับโครงสร้างโค้ด", "หาจุดรีแฟกเตอร์" |
 | `agentic-loop.md` | Observe-decide-act-verify loop with attempt caps and stagnation stop | "keep trying until CI passes", "fix the failing CI" / "แก้จนกว่า CI จะผ่าน", "ลองซ้ำจนผ่าน" |
 | `verification-rigoureuse.md` | Sourced, certainty-labelled factual answers | "verify this", "cite sources", "is this true" / "ตรวจสอบข้อเท็จจริง", "อ้างอิงแหล่งที่มา", "จริงไหม" |

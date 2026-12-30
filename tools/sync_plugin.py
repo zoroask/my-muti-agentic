@@ -55,7 +55,7 @@ MAPPINGS = [
             "update-detail-project.md",
         },
     ),
-    (".claude/skills", "skills", True, set()),
+    (".claude/skills", "skills", True, {"code-map"}),  # needs scripts/, which the plugin does not ship
 ]
 HOOKS = ["env_guard.py", "syntax_check.py"]
 

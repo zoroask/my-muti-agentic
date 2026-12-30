@@ -1,7 +1,7 @@
 ---
 name: Web App Reviewer
 description: "[WEB APP AGENT] Read-only web app reviewer and QA. Reviews generated frontend and backend files against the project plan, including security. Returns pass/fail JSON with targeted feedback. Invoke after both coder agents have run."
-model: claude-sonnet-5-5
+model: sonnet
 tools: [Read, Glob, Grep]
 ---
 

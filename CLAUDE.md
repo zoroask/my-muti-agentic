@@ -30,6 +30,7 @@ Project hooks are configured in `.claude/settings.json`.
 - **PreToolUse (Bash/PowerShell)**: `env_guard.py` — blocks git commands that would force-add, commit, or push a `.env`-style file, including a force-add of a directory that would sweep one in. Fails closed if git cannot be queried. A speed bump: it does not see git aliases, a variable that holds git or `git update-index --add`, and it over-blocks quoted text that spells a git command.
 - **PreToolUse (Bash/PowerShell)**: `commit_gate.py` — runs the audit with the tests before every `git commit` and blocks it on any failure. It never replaces the user's approval to commit.
 - **UserPromptExpansion, UserPromptSubmit, PreToolUse, SubagentStart, SubagentStop**: `auto_mode.py` — for `/auto-process` only: follows the mode, blocks what its Guardrails forbid, and records each sub-agent and the call count. State is in `runs/hook-state/`. A speed bump, not containment.
+- **PostToolUse (Write/Edit/Bash/PowerShell)**: `agent_graph_sync.py` — rebuilds `.claude/agent-graph.md` when an agent, command or skill changes; never blocks. To pick an agent or see what a change to one touches, run `python scripts/agent_graph.py "<task>"` or `--impact "<agent>"`, or Grep that file, before opening persona files
 - **PostToolUse (Write/Edit .py files)**: `syntax_check.py` — catches Python syntax errors immediately
 - See `.claude/settings.json` and `.claude/hooks/` for details
 

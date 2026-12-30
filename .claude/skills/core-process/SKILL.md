@@ -25,7 +25,7 @@ List the entries you used in the plan ("Memory used: a, b") so the user can spot
 
 ## Stage 3 — Check skills and sub-agents
 - Match the request against the triggers in `.claude/skills/README.md`; read every matching skill
-- Check the roster in `.claude/agents/base-agent.md` for an agent that already owns this kind of work
+- Find the agent that already owns this kind of work: `python scripts/agent_graph.py "<task in English>"`, or Grep `.claude/agent-graph.md` (one line per agent). Open a persona file only for the agent you pick. The result is a word match: confirm it against the agent's description
 - Prefer an existing agent or skill over inventing a new approach
 
 ## Stage 4 — Plan

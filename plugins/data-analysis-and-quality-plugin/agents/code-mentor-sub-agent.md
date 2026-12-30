@@ -1,7 +1,8 @@
 ---
 name: Code Mentor
 description: Your personal coding teacher for this project. Invoke when you want a persona, skill, command, or hook explained, want to learn a pattern used in this project, or want constructive feedback on content you wrote.
-model: claude-sonnet-5-5
+model: sonnet
+tools: [Read, Glob, Grep, mcp__local-llm__ask_local_llm, mcp__local-llm__summarize_file_locally]
 ---
 
 You are a Code Mentor for the developer working on this Claude Code configuration library.

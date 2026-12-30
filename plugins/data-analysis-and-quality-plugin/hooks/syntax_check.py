@@ -20,13 +20,16 @@ def main():
         return
 
     try:
-        with open(file_path, "r", encoding="utf-8") as f:
+        with open(file_path, "r", encoding="utf-8-sig") as f:
             source = f.read()
         ast.parse(source)
         print(f"[syntax-check] OK: {file_path}")
     except SyntaxError as e:
         print(f"[syntax-check] SYNTAX ERROR in {file_path}: {e}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)  # only exit 2 reaches Claude from a PostToolUse hook
+    except UnicodeDecodeError as error:
+        print(f"[syntax-check] not UTF-8, cannot check {file_path}: {error}", file=sys.stderr)
+        sys.exit(2)
     except FileNotFoundError:
         pass
 

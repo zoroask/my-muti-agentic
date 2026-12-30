@@ -13,7 +13,7 @@ First ask the user: "Do you want to **ADD** a new agent or **UPDATE** an existin
    ---
    name: <Display Name>
    description: <when to invoke this agent, in third person>
-   model: claude-sonnet-5-5
+   model: sonnet
    ---
 
    <system prompt: role, deep project knowledge, behavioral rules>

@@ -19,7 +19,7 @@ Create a new agent definition from scratch.
 ---
 name: <Display Name>
 description: <when to invoke this agent, in third person>
-model: claude-sonnet-5-5
+model: sonnet
 ---
 
 <role, deep project knowledge, behavioral rules>

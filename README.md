@@ -17,7 +17,7 @@ Claude Code configuration library for designing, prototyping and reviewing multi
 
 - **Agents / skills / commands** — Markdown with YAML frontmatter under `.claude/`
 - **Runtime & audit** — Python stdlib (`agent_runtime/`), no third-party deps
-- **Hooks** — Python (`path_guard.py`, `env_guard.py`, `commit_gate.py`, `auto_mode.py`, `syntax_check.py`) + PowerShell notifier
+- **Hooks** — Python (`path_guard.py`, `env_guard.py`, `commit_gate.py`, `auto_mode.py`, `agent_graph_sync.py`, `syntax_check.py`) + PowerShell notifier
 - **MCP** — `rea` (`npx rea-agents@6.7.0`) and `local-llm` (`ollama_mcp.py`, needs `mcp[cli]<2`, `httpx`)
 
 ## Project Structure
@@ -31,6 +31,7 @@ my-muti-agentic/
 ├── my-project/           # subprojects: job-auto-apply, tcg-coach,
 │                         #   token-usage-monitor, web-show-pre-order-date
 ├── tests/                # unittest suite for runtime, audit, hooks and plugin sync
+├── scripts/              # agent_graph.py (find an agent), code_map.py (who uses this code), auto_status.py
 ├── tools/                # build_site.py (site/index.html), sync_plugin.py (plugin drift check)
 ├── docs/                 # agent-workflow.md, archive/ (retired pipeline history)
 ├── ollama_mcp.py         # local-llm MCP server
@@ -120,7 +121,7 @@ Everything below is custom to this project. Icons mark function: 👑 main agent
 
 ### 🛠️ Skills (`.claude/skills/<name>/SKILL.md`)
 
-27 skills; run `/list-skills` for triggers. Always-on: ⚡ **token-optimization**, 🚨 **rescue-tokens**. Process: 🧭 **core-process** (10-stage path). Cluster standards: **python-automation-standards**, **godot-game-standards**, **security-learning-standards**, **bot-data-quality**. Design: **project-design-steps**, **requirement-audit**, **ui-design-selection**, **project-schedule**.
+30 skills; run `/list-skills` for triggers. Always-on: ⚡ **token-optimization**, 🚨 **rescue-tokens**. Process: 🧭 **core-process** (10-stage path). Coding: 🗺️ **code-map** (`scripts/code_map.py`). Cluster standards: **python-automation-standards**, **godot-game-standards**, **security-learning-standards**, **bot-data-quality**. Design: **project-design-steps**, **requirement-audit**, **ui-design-selection**, **project-schedule**.
 
 ### ⚡ Commands (`.claude/commands/*.md`)
 
@@ -153,6 +154,7 @@ Everything below is custom to this project. Icons mark function: 👑 main agent
 - 🔐 **PreToolUse** (Bash/PowerShell) → `env_guard.py` — blocks force-add, commit or push of `.env`-style files; fails closed.
 - ✅ **PreToolUse** (Bash/PowerShell) → `commit_gate.py` — runs the audit and tests before `git commit`; blocks on failure.
 - 🚦 **UserPromptExpansion / UserPromptSubmit / PreToolUse / SubagentStart / SubagentStop** → `auto_mode.py` — enforces the `/auto-process` Guardrails and records its sub-agents.
+- 🔁 **PostToolUse** (Write/Edit/Bash/PowerShell) → `agent_graph_sync.py` — rebuilds `.claude/agent-graph.md` (search it with `scripts/agent_graph.py "<task>"`) when an agent, command or skill changes.
 - 🐍 **PostToolUse** (Write/Edit) → `syntax_check.py` — Python syntax check on every `.py` write.
 - 🔔 **Stop** (`settings.local.json`) → `notify_done.ps1` → `notify_popup.ps1` → `focus_session.ps1` — finish notification.
 
