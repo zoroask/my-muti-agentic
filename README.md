@@ -114,7 +114,7 @@ Everything below is custom to this project. Icons mark function: 👑 main agent
 - 🐍 **Automation cluster** — Python Automation Lead → API, Scraping, Scheduled Jobs, Desktop, Files & Excel coders → 🔍 Automation Reviewer.
 - 🎮 **Game cluster** — Game Lead → Systems, World & Tilemap, Pixel Art, UI coders → 🔍 Game Reviewer (Godot 4).
 - 🛡️ **Security Learning cluster** — Security Lead → RE Tutor, CTF Study Buddy, YARA Writer, Malware Report Reader, 🔍 Code Vulnerability Reviewer, Dependency Checker, Secrets Scanner; defensive-only.
-- 📊 **DQA cluster** — Data-QA-Agent → Data Quality (BOT validation rules, file checks, anomaly root-cause).
+- 📊 **DQA cluster** — Data-QA-Agent → Data Quality (validation rules, file checks, anomaly root-cause).
 - 🔎 **Reviewer-anything cluster** — two front doors, both read-only with code evidence checks and one cross-check round:
   - 📄 **Thai-Doc Lead** (`/review-thai-doc`) → Readers (Content ‖ Language ‖ Facts) → code quote check; cited summary, issues and Q&A on a Thai document or public web page.
   - 🖥️ **Web-Review Lead** (`/review-website`) → Reviewers (UX & Accessibility ‖ Content ‖ Technical & SEO ‖ Trust & Conversion) → code evidence check; P0–P3 findings and lens scores for one page at desktop, tablet and mobile.
@@ -124,7 +124,7 @@ Everything below is custom to this project. Icons mark function: 👑 main agent
 
 ### 🛠️ Skills (`.claude/skills/<name>/SKILL.md`)
 
-32 skills; run `/list-skills` for triggers. Always-on: ⚡ **token-optimization**, 🚨 **rescue-tokens**. Process: 🧭 **core-process** (10-stage path). Coding: 🗺️ **code-map** (`scripts/code_map.py`). Cluster standards: **python-automation-standards**, **godot-game-standards**, **security-learning-standards**, **bot-data-quality**, **thai-doc-review**, **web-review**. Design: **project-design-steps**, **requirement-audit**, **ui-design-selection**, **project-schedule**.
+32 skills; run `/list-skills` for triggers. Always-on: ⚡ **token-optimization**, 🚨 **rescue-tokens**. Process: 🧭 **core-process** (10-stage path). Coding: 🗺️ **code-map** (`scripts/code_map.py`). Cluster standards: **python-automation-standards**, **godot-game-standards**, **security-learning-standards**, **reporting-data-quality**, **thai-doc-review**, **web-review**. Design: **project-design-steps**, **requirement-audit**, **ui-design-selection**, **project-schedule**.
 
 ### ⚡ Commands (`.claude/commands/*.md`)
 

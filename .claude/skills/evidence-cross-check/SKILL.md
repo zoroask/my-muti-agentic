@@ -5,7 +5,7 @@ description: "Review pattern for multi-reviewer work: every finding cites eviden
 
 # Skill: Evidence Cross-Check
 
-A procedure for any review run by several independent reviewers (for example PA Right-Hand Audit or Game Reviewer findings). Goal: no invented findings. Adapted from the Reviewer-anything pattern in the owner's `bot-muti-agentic` repo; no Thai-document or web-capture parts.
+A procedure for any review run by several independent reviewers (for example PA Right-Hand Audit or Game Reviewer findings). Goal: no invented findings.
 
 ## Finding format
 Each finding is one JSON object, and reviewers return only the JSON list plus their lesson line:

@@ -1,37 +1,37 @@
 ---
-name: bot-data-quality
-description: "Data Quality work on data that financial institutions submit to the Bank of Thailand (BOT): design or review validation rules, check data file quality (profiling, completeness, consistency, reconciliation across datasets or periods), and trace the cause of abnormal data. Use when the user mentions data quality check, validation rule, rule list, abnormal data, outlier, totals not matching, data jump, validation error, issue log, threshold, DQ. Not for UAT/IWT documents, Help Desk answers, Data RIA or data publication, which belong to fin-data-management."
+name: reporting-data-quality
+description: "Data Quality work on data that reporting organizations submit to a receiving organization: design or review validation rules, check data file quality (profiling, completeness, consistency, reconciliation across datasets or periods), and trace the cause of abnormal data. Use when the user mentions data quality check, validation rule, rule list, abnormal data, outlier, totals not matching, data jump, validation error, issue log, threshold, DQ. Not for test documents, answers to reporters or data publication."
 ---
 
-# Skill: Data Quality for data BOT receives from reporters
+# Skill: Data Quality for data received from reporters
 
-Ported from `_external/bot-data-qulity/SKILL.md` (Thai original kept there as reference). Used by the **Data Quality** sub-agent, routed by **Data-QA-Agent** (DQA cluster).
+Used by the **Data Quality** sub-agent, routed by **Data-QA-Agent** (DQA cluster).
 
 ## Context to hold
 
-The user is a BOT analyst who **receives** data from financial institutions, not the owner of the source system. Consequences:
+The user is an analyst who **receives** data from other organizations (the reporters), not the owner of the source system. Consequences:
 
-- BOT cannot fix a reporter's data itself. A fix means the reporter explains or resubmits.
+- The receiving organization cannot fix a reporter's data itself. A fix means the reporter explains or resubmits.
 - Data that passes every validation may still be wrong, and data that looks abnormal may be a real transaction.
 - Every rule costs the reporter effort. Rules with high false positives make reporters ignore warnings.
-- Some outputs reach financial institutions and carry legal weight.
+- Some outputs reach the reporters and may carry legal weight.
 
-This skill covers only the 3 modes below. If the work continues into test cases, replies to reporters, Data RIA or pre-publication checks, finish the Data Quality part, then hand off to fin-data-management (if available).
+This skill covers only the 3 modes below. If the work continues into test cases, replies to reporters or pre-publication checks, finish the Data Quality part, then say what is left and who should do it.
 
 ## Rules for every mode
 
-1. **Never invent BOT facts.** Dataset codes, data element names, rule codes, notification numbers, deadlines, severity level names and thresholds must come from project files or from the user. If missing, write `[specify: ...]`. Examples in this file are format only, not criteria.
-2. **Search the project first.** Find the data set manual, existing rule list and internal criteria (Job-Base section "Internal criteria"), and cite document name and section. If documents do not cover the case or conflict, say so. Job-Base items labelled "temporary default" are not official criteria; never cite them in documents leaving the unit.
+1. **Never invent the organization's facts.** Dataset codes, data element names, rule codes, notification numbers, deadlines, severity level names and thresholds must come from project files or from the user. If missing, write `[specify: ...]`. Examples in this file are format only, not criteria.
+2. **Search the project first.** Find the data set manual, existing rule list and internal criteria, and cite document name and section. If documents do not cover the case or conflict, say so. Items labelled "temporary default" are not official criteria; never cite them in documents leaving the unit.
 3. **Always compute with code** when a data file exists. Report every number with file name, data period, total row count and matching row count. Never estimate by eye.
 4. **Separate "found" from "assumed"**, and state which points need confirmation from the user, the reporter, the data owner or Legal.
 5. **Abnormal data is not yet a reporter error.** Use "needs checking" or "request clarification" until there is evidence.
-6. **Confidentiality.** Internal work may name institutions as the user provides. Work leaving the unit must not identify any institution or person, and one institution's data must never appear in content sent to another. Trim diagnostic sample rows to the needed fields only. Warn when you see a risk.
+6. **Confidentiality.** Internal work may name reporters as the user provides. Work leaving the unit must not identify any reporter or person, and one reporter's data must never appear in content sent to another. Trim diagnostic sample rows to the needed fields only. Warn when you see a risk.
 7. **Decision authority.** Waiving or disabling a rule, changing a threshold, extending a deadline and accepting failed data belong to the authorized person. Write them as "proposal for consideration" with reasons and impact.
 8. **Ask only when needed.** If missing information would change the result (e.g. unknown field definition or period), ask once, briefly. For minor details, state an assumption, label it, and continue.
 
 ## Data quality dimensions
 
-Use BOT internal dimensions and thresholds if documented. If not, use this table as a temporary frame and tell the user it is a generic set.
+Use the organization's internal dimensions and thresholds if documented. If not, use this table as a temporary frame and tell the user it is a generic set.
 
 | Dimension | Question to answer | Checks |
 |---|---|---|
@@ -56,7 +56,7 @@ Accuracy is the hardest to check by rule, because it needs an independent refere
    - Cross-record: within one file (unique key, total equals sum of line items)
    - Cross-dataset: between datasets that should agree (reconciliation)
    - Temporal: vs previous period, continuity of outstanding balances, change beyond normal range
-4. **Set severity.** Use BOT system level names. If unknown, use 3 temporary levels and label them as an assumption:
+4. **Set severity.** Use the system's own level names. If unknown, use 3 temporary levels and label them as an assumption:
    - Reject: data unusable with no business exception (wrong structure, duplicate key, non-existent code)
    - Warn, explain: abnormal but possibly real (large change, cross-dataset mismatch)
    - Info: logged for trend tracking; no reporter action
@@ -109,7 +109,7 @@ If the issue log leaves the unit or goes to a specific reporter, split the file 
 
    | Order | Cause group | What to check |
    |---|---|---|
-   | 1 | BOT side | Load, transformation, join, units, wrong period or version of file, rule malfunction |
+   | 1 | Receiving side | Load, transformation, join, units, wrong period or version of file, rule malfunction |
    | 2 | Reporter technical | Duplicate submission, incomplete submission, wrong unit or currency, decimals, sign, reporter system change |
    | 3 | Classification | Items moved across classification, definition read differently than before or than peers |
    | 4 | Criteria change | New notification, definition or classification effective that period |
@@ -129,7 +129,7 @@ If the issue log leaves the unit or goes to a specific reporter, split the file 
 5. Proposed action: further internal check, request clarification from the reporter (list the questions to ask), request resubmission, notify data users, or propose a rule change
 6. Points that need someone's confirmation
 
-If the user wants a message to the reporter, list the questions in item 5, then draft per fin-data-management Help Desk guidance (if available).
+If the user wants a message to the reporter, list the questions in item 5, then draft the message.
 
 ## Pre-delivery checklist
 
@@ -138,6 +138,6 @@ If the user wants a message to the reporter, list the questions in item 5, then 
 - [ ] Found vs assumed is separated, and who must confirm is named
 - [ ] No statement concludes the reporter is wrong without evidence
 - [ ] Matters of decision authority are written as proposals for consideration
-- [ ] Work leaving the unit identifies no institution or person and cites no temporary default as a criterion
+- [ ] Work leaving the unit identifies no reporter or person and cites no temporary default as a criterion
 - [ ] Multi-row tables are Excel files, and the file was opened and checked
-- [ ] Reply opens with the conclusion and keeps English technical terms (project Rule 1: replies are in English; the Thai original asked for Thai)
+- [ ] Reply opens with the conclusion and keeps English technical terms (project Rule 1: replies are in English)

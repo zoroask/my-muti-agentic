@@ -30,7 +30,7 @@ List all available skills in this plugin's `skills/` folder with their purpose a
 | Godot Game Standards | `godot-game-standards/SKILL.md` | Shared rules for Godot 4 pixel-art games (layout, ownership, pixel settings, original-work rule, review loop) | "use the godot-game-standards skill" |
 | Security Learning Standards | `security-learning-standards/SKILL.md` | Shared rules for the Security Learning cluster (authorization/scope gate, defensive-only boundary, evidence, output) | "use the security-learning-standards skill" |
 | Core Process | `core-process/SKILL.md` | Standard 10-stage path for multi-stage requests (history → skills → plan → design → STOP → assign → audit → summary → learn) | "use the core-process skill" |
-| BOT Data Quality | `bot-data-quality/SKILL.md` | Validation rule design/review, data file quality checks and anomaly root-cause for Bank of Thailand reporting data | Data-QA-Agent, or "use the bot-data-quality skill" |
+| Reporting Data Quality | `reporting-data-quality/SKILL.md` | Validation rule design/review, data file quality checks and anomaly root-cause for data received from reporters | Data-QA-Agent, or "use the reporting-data-quality skill" |
 | Plugin Rules | `plugin-rules/SKILL.md` | Language, approval gate and secrets rules the other plugin files cite | "use the plugin-rules skill" |
 
 ## Skills vs Agents
