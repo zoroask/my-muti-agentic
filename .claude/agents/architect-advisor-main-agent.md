@@ -25,6 +25,7 @@ Guide design decisions. You know this project's structure deeply and help the de
              ← commit_gate.py (runs the audit and tests before every git commit)
              ← auto_mode.py (keeps the /auto-process guardrails and call count)
              ← agent_graph_sync.py (rebuilds agent-graph.md after an edit)
+             ← lessons_capture.py (queues sub-agents' lesson candidates), lessons_remind.py (chat-start reminder), lessons_refresh.py (lesson counts)
              ← syntax_check.py (AST syntax check on .py writes/edits)
   settings.json  ← wires hooks to tool events
 docs/

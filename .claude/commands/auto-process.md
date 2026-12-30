@@ -11,7 +11,8 @@ sub-agents.
 ## Requirement gate (before the mode turns on)
 1. If [task] is empty, ask one question: "What should I run?" (after `/language-mode thai`:
    "ต้องการให้ดำเนินการงานอะไร").
-2. Run `git status --short --untracked-files=all`. If it shows any change, stop and ask:
+2. Run `git status --short --untracked-files=all`. If it shows any change other than
+   `.claude/lessons/pending.md` (the lesson queue, which never blocks a run), stop and ask:
    earlier work would mix with this task and could not be undone cleanly.
 3. **R1 Draft.** Write a requirement table: ID (R1, R2...), statement, type (functional,
    quality, constraint), priority (Must, Should, Could), acceptance criterion (measurable,
@@ -76,7 +77,7 @@ and says "do not delegate". A Lead brief says "plan only, do not delegate".
    and the reviewers that raised the finding.
 7. **File check.** After the build and after the last fix:
    - run `git status --short --untracked-files=all` and compare it with the confirmed files
-     and the output folder;
+     and the output folder. `.claude/lessons/pending.md` is expected to change (hook);
    - repeat both listings of step 1 as `ignored-after.txt` and `hashes-after.txt`, and compare
      each pair with `diff`, not by eye. `audit-report.html` and `.claude/hooks/.last-window`
      (the finish notifier) are expected and are not findings.
@@ -91,9 +92,10 @@ and says "do not delegate". A Lead brief says "plan only, do not delegate".
 9. **Report**, in the Rule 3 section order: Summary (verdict, and a table of R-ID, priority,
    result, evidence), Workflow, Action plan, Before / After (the diffs), STOP. After the
    work, list each Deferred, Unverified and Unresolved item and offer it; for Unresolved
-   give the evidence, the reviewer's words verbatim and what was tried. List every default
-   and every lesson candidate the agents returned. Mark the `report` stage done. Lesson and
-   memory saves still need "yes" (core-process Stage 10).
+   give the evidence, the reviewer's words verbatim and what was tried. List every default.
+   Mark the `report` stage done. List how many lesson candidates the run queued; at the
+   user's next message run core-process Stage 10, step 8 for them. Items queued in the mode
+   are never saved automatically; they wait for `/review-lessons`. Memory saves need "yes".
 
 **Verdict:** "Done", "Done with Deferred, Unverified or Unresolved items", or "Not done".
 Any unresolved Must means "Not done".
@@ -127,10 +129,12 @@ needs it: without a run record it blocks every sub-agent call after "go".
   `.claude/hooks/` or `CLAUDE.md`.
 - Never change the library in the mode: `.claude/agents/`, `.claude/skills/`,
   `.claude/commands/`, `.claude/lessons/` or `agent_runtime/`. That work goes through
-  `/audit-chain` with its own approval gates; say so at R3.
+  `/audit-chain` with its own approval gates; say so at R3. One exception:
+  `.claude/lessons/pending.md`, written only by the capture hook or `scripts/lessons_queue.py add`.
 - No outward-facing action: nothing newly visible to others, and no PR, issue, comment,
   message, share or publish.
-- Stage 10 is not run here. Never change a requirement silently.
+- Stage 10 is not run here: lesson candidates only go to the queue (`lessons_queue.py` refuses
+  `auto-save`, `decide` and `forget`). Never change a requirement silently.
 - **Deferred:** push, commit, library change, publish and lesson or memory saves are not
   done: note each as Deferred and continue. If the deliverable itself needs one, stop at R3.
 - **In code:** from "go" (or the confirm stage marked done) `auto_mode.py` blocks commit, push

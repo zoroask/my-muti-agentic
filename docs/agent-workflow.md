@@ -75,7 +75,10 @@ The `name:` frontmatter field does not change with this convention — it's stil
 | `UserPromptExpansion`, `UserPromptSubmit`, `PreToolUse`, `SubagentStart`, `SubagentStop` | During `/auto-process` | Runs `auto_mode.py` — enforces its Guardrails and counts sub-agent calls |
 | `PostToolUse` (Write/Edit/Bash/PowerShell) | After an agent, command or skill changes | Runs `agent_graph_sync.py` — rebuilds `.claude/agent-graph.md`; never blocks |
 | `PostToolUse` (Write/Edit) | After any `.py` file is written or edited | Runs `syntax_check.py` to catch Python syntax errors |
+| `PostToolUse` (Write/Edit) | After a file under `.claude/lessons/` changes | Runs `lessons_refresh.py` — reports lesson counts; never blocks |
+| `SubagentStop` | When a sub-agent finishes | Runs `lessons_capture.py` — queues its lesson candidates; never blocks |
+| `SessionStart` | At chat start | Runs `lessons_remind.py` — reminds of lessons that wait |
 | `Stop` (in `settings.local.json`) | When a response finishes | Runs `notify_done.ps1` — finish notification; launches `notify_popup.ps1` → `focus_session.ps1` |
 
-Hook scripts: `.claude/hooks/path_guard.py`, `.claude/hooks/env_guard.py`, `.claude/hooks/commit_gate.py`, `.claude/hooks/auto_mode.py`, `.claude/hooks/agent_graph_sync.py`, `.claude/hooks/syntax_check.py`
+Hook scripts: `.claude/hooks/path_guard.py`, `.claude/hooks/env_guard.py`, `.claude/hooks/commit_gate.py`, `.claude/hooks/auto_mode.py`, `.claude/hooks/agent_graph_sync.py`, `.claude/hooks/lessons_capture.py`, `.claude/hooks/lessons_remind.py`, `.claude/hooks/lessons_refresh.py`, `.claude/hooks/syntax_check.py`
 Hook config: `.claude/settings.json`

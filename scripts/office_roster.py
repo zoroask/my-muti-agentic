@@ -30,7 +30,7 @@ PREFIX = [
     ("pipeline-", "webapp"), ("automation-", "automation"), ("python-automation-", "automation"),
     ("security-", "security"), ("rea-", "rea"), ("pa-right-hand-", "audit"),
     ("project-manager-", "projects"), ("design-lead-", "projects"),
-    ("architect-", "library"), ("bug-fixer-", "library"), ("code-mentor-", "library"), ("workflow-monitor-", "library"),
+    ("learning-manager-", "library"), ("architect-", "library"), ("bug-fixer-", "library"), ("code-mentor-", "library"), ("workflow-monitor-", "library"),
 ]
 SKIP = {"base-agent", "monitor-agent"}  # the shared contract and a retired persona
 NAME = re.compile(r"^name:\s*(.+?)\s*$", re.M)

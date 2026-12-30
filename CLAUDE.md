@@ -11,7 +11,7 @@
    - **Workflow** — the flow of the thing being discussed, as a numbered or ASCII step diagram: what moves through which stage, in order. Show it whenever a request involves more than one stage, tool, or agent; write "N/A" for a single-step answer. This is the system's flow, not my task list — the task list belongs in Action plan.
    - **Action plan** — bullet list of steps to be taken
    - **Before / After** — show exact changes for any code or config edit
-   - **STOP** — wait for explicit user approval ("yes") before executing any change. Never auto-execute after showing a plan. Exception: inside the automation review loop, fixes for Automation Reviewer findings are applied without a new approval, within the limits in `.claude/skills/python-automation-standards/SKILL.md` (Fix-loop limits). Exception: in full-operating mode (`/auto-process`), stage 6 is skipped for that one task, within the guardrails in `.claude/commands/auto-process.md`; before "go" it writes only inside `runs/auto-process/<slug>/` (gitignored). Exception: under `/project-design`, the Design Lead writes only the granted `my-project/<subproject>/DESIGN.md` as `Status: Draft` before approval; nothing else is written until "yes".
+   - **STOP** — wait for explicit user approval ("yes") before executing any change. Never auto-execute after showing a plan. Exception: inside the automation review loop, fixes for Automation Reviewer findings are applied without a new approval, within the limits in `.claude/skills/python-automation-standards/SKILL.md` (Fix-loop limits). Exception: in full-operating mode (`/auto-process`), stage 6 is skipped for that one task, within the guardrails in `.claude/commands/auto-process.md`; before "go" it writes only inside `runs/auto-process/<slug>/` (gitignored). Exception: under `/project-design`, the Design Lead writes only the granted `my-project/<subproject>/DESIGN.md` as `Status: Draft` before approval; nothing else is written until "yes". Exception: agent lessons are queued without asking, and the ones the Learning Manager and the code both call low risk are saved without asking, as `.claude/lessons/README.md` describes; every other lesson needs the user's verdict.
    - **Process** — requests with more than one stage, tool or agent follow `.claude/skills/core-process/SKILL.md`; its stage 6 is this rule.
 
 4. **Never commit or push `.env`** — `.env` (and any `.env.*` file except `.env.example`) must never be staged, committed, or pushed. Enforced by `env_guard.py`, which blocks force-adds and blocks commit/push while a `.env` file is staged. It is a speed bump, not containment: it reads git calls in any case, as `git.exe`, with global options, bundled flags or inside a quoted shell string, but not git aliases or a variable that holds git.
@@ -32,6 +32,9 @@ Project hooks are configured in `.claude/settings.json`.
 - **UserPromptExpansion, UserPromptSubmit, PreToolUse, SubagentStart, SubagentStop**: `auto_mode.py` — for `/auto-process` only: follows the mode, blocks what its Guardrails forbid, and records each sub-agent and the call count. State is in `runs/hook-state/`. A speed bump, not containment.
 - **PostToolUse (Write/Edit/Bash/PowerShell)**: `agent_graph_sync.py` — rebuilds `.claude/agent-graph.md` when an agent, command or skill changes; never blocks. To pick an agent or see what a change to one touches, run `python scripts/agent_graph.py "<task>"` or `--impact "<agent>"`, or Grep that file, before opening persona files
 - **PostToolUse (Write/Edit .py files)**: `syntax_check.py` — catches Python syntax errors immediately
+- **PostToolUse (Write/Edit; acts only on files under `.claude/lessons/`)**: `lessons_refresh.py` — reports the lesson and alert counts; writes no file and never blocks
+- **SubagentStop**: `lessons_capture.py` — puts the `Lesson candidates:` of a sub-agent's report in `.claude/lessons/pending.md` through `scripts/lessons_queue.py`, which refuses personal data and secrets; never blocks
+- **SessionStart**: `lessons_remind.py` — reminds of security and permission lessons that wait for the user, and of the others from 5 items on; prints ids and agent names only
 - See `.claude/settings.json` and `.claude/hooks/` for details
 
 ---
@@ -65,6 +68,7 @@ Never put procedural steps in an agent file. Never put persona/role definitions 
 | `/run-agents` | Drive a chain through `agent_runtime/`, which enforces agent order, the 3-pass cap and approval gates in code |
 | `/project-review` | Read-only review of a my-project/ subproject's timeline, status and risks |
 | `/auto-process` | Full-operating mode: confirm requirements, design, team and budget once, then run core-process stages 1–8 for one task without the stage 6 STOP; 2+ cross-auditors, fix until it passes, open items listed at the end; no commit/push, no deletes, project only |
+| `/review-lessons` | Show the agent lessons that wait for a decision, with a recommendation and reason each; only the user approves, edits or rejects |
 | `/full-audit-and-testing` | Audit and test every file in the project and write `audit-report.html` |
 | `/language-mode` | Switch chat replies to Thai or English for this session |
 | `/commit-push-github` | Commit and push to GitHub, gated on the audit and test suite |
@@ -101,4 +105,4 @@ Standing practice:
 - Read and write memory as `.claude/skills/core-process/SKILL.md` Stage 2 and Stage 10 describe.
 - Prefer asking over silently inferring; confirm an inferred preference before saving it, at most one such question per session.
 - Every save shows the saved entry text in the reply; "forget <name>" removes it.
-- Agent lessons are separate: one file per agent in `.claude/lessons/` (tracked in git), written only after approval per `.claude/lessons/README.md` and core-process Stage 10 step 8.
+- Agent lessons are separate: one file per agent in `.claude/lessons/` (tracked in git), written only by `scripts/lessons_queue.py` per `.claude/lessons/README.md` and core-process Stage 10 step 8. Low-risk working methods are saved automatically; the rest wait in `pending.md` for the user. A pending lesson is never used or put in a brief.

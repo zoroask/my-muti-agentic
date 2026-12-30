@@ -40,7 +40,7 @@ RULES: list[tuple[str, str]] = [
 
 # (source dir, plugin dir, recursive, excluded names). Paths are relative to ROOT.
 MAPPINGS = [
-    (".claude/agents", "agents", False, {"monitor-agent.md"}),
+    (".claude/agents", "agents", False, {"monitor-agent.md", "learning-manager-sub-agent.md"}),
     (
         ".claude/commands",
         "commands",
@@ -50,6 +50,7 @@ MAPPINGS = [
             "commit-push-github.md",
             "full-audit-and-testing.md",
             "list-my-command.md",
+            "review-lessons.md",  # needs scripts/lessons_queue.py
             "run-agents.md",
             "tcg.md",
             "update-detail-project.md",

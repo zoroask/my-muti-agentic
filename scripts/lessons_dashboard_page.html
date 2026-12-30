@@ -1,0 +1,284 @@
+<title>Agent Learning</title>
+<meta name="claude:search" content="A dark Thai-language dashboard of what the AI agents of a project have learned. It shows key figures, lessons per week, the lessons of each agent by topic, the latest verdicts and the lesson candidates that wait for a decision. The reader filters by agent group or topic and presses Refresh for the newest data.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* VOICE work dashboard, Thai labels
+   IDEA a control-room board: dark ground, one colour per agent cluster
+   PICTURE weekly stacked bars of approved lessons, with a live sync stamp and Refresh
+   COLOUR ground #0B1220, ink #E4E9F2, accent #4C8DFF, seven cluster colours
+   TYPE system Thai-capable sans
+   LAYOUT KPI row, chart, two-column charts, topic cards, table, feed; one column on a phone */
+:root{color-scheme:dark;--bg:#0B1220;--raised:#121B2E;--ink:#E4E9F2;--muted:#8B97AC;--line:#24314A;--line2:#3A4B6B;--accent:#4C8DFF;--accent-soft:#1B2C4D;--warn:#F2A93C;--warn-soft:#3B2C15;--bad:#F2555A;--bad-soft:#3B1A1D;--ok:#4CC38A;--ok-soft:#14301F;--sans:"Leelawadee UI","Sarabun","Noto Sans Thai","Segoe UI",Tahoma,sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans);overflow-x:clip}
+.wrap{max-width:1160px;margin:0 auto;padding-block:32px 72px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+h1{font-size:clamp(26px,5vw,38px);line-height:1.2;margin:0}
+h2{font-size:20px;margin:36px 0 12px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px 20px}
+.sub{color:var(--muted);font-size:14px;margin:4px 0 0}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+button{font:inherit;font-size:14px;color:var(--ink);background:var(--raised);border:1px solid var(--line2);border-radius:999px;padding:7px 16px;min-height:40px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.55;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent)}
+.live{font-size:13px;color:var(--muted)}
+.live.ok::before{content:"● ";color:var(--ok)}
+.live.warn::before{content:"▲ ";color:var(--warn)}
+.note{margin:18px 0 0;padding:10px 14px;border-radius:8px;border-left:4px solid var(--warn);background:var(--warn-soft);font-size:14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px;margin-top:24px}
+.tile,.panel{background:var(--raised);border:1px solid var(--line);border-radius:10px}
+.tile{padding:16px}
+.tile.warn{border-color:var(--warn)}
+.tile .v{font-size:30px;font-weight:700;line-height:1.15}
+.tile .l{color:var(--muted);font-size:14px;margin-top:6px}
+.panel{padding:16px}
+.grid2{display:grid;gap:0 16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.grid2>section{display:flex;flex-direction:column}.grid2>section>.panel{flex:1}
+.picker{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.bar{position:relative;height:8px;min-width:90px;background:var(--line);border-radius:4px}
+.bar>i{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--ok)}
+.bar.warn>i{background:var(--warn)}.bar.bad>i{background:var(--bad)}
+.chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;border:1px solid var(--line2);white-space:nowrap}
+.chip.ok{background:var(--ok-soft);border-color:var(--ok)}.chip.bad{background:var(--bad-soft);border-color:var(--bad)}.chip.auto{background:var(--accent-soft);border-color:var(--accent)}.chip.warn{background:var(--warn-soft);border-color:var(--warn)}
+.pend{display:grid;gap:12px}.pend p{margin:6px 0 0;font-size:14px;overflow-wrap:anywhere}.pend .rule{font-size:15px}.pend .chips{margin:8px 0 0}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--muted);margin-top:10px}
+.empty{color:var(--muted);padding:20px 0;text-align:center}
+.muted{color:var(--muted)}
+svg text{fill:var(--muted);font-family:var(--sans);font-size:11px}
+svg text.end{fill:var(--ink);font-size:13px;font-weight:700}
+.hrow{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 2.5em;gap:10px;align-items:center;font-size:14px;margin-bottom:8px}
+.hname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.htrack{height:12px;background:var(--line);border-radius:3px;position:relative}
+.htrack>i{position:absolute;inset:0 auto 0 0;border-radius:3px}
+.hval{text-align:right;font-variant-numeric:tabular-nums}
+details.idle{margin-top:14px;font-size:13px;color:var(--muted)}
+details summary{cursor:pointer}
+details.idle ul{columns:2;margin:8px 0 0;padding-left:18px}
+.lcards{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.lcards{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.lcard{background:var(--bg);border:1px solid var(--line);border-left:4px solid;border-radius:8px;padding:14px 16px}
+.lcard.dim{opacity:.35}
+.lcard header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;align-items:baseline}
+.lcard h3{margin:0;font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chips button{font-size:13px;padding:2px 10px;min-height:28px;background:var(--accent-soft)}
+.chips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.chips .more{font-size:13px;color:var(--muted);align-self:center}
+.rules{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:14px}
+.rules li{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px}
+.rules time{color:var(--muted);font-size:13px;white-space:nowrap}
+.rules span{overflow-wrap:anywhere}
+.lcard details{margin-top:8px;font-size:13px;color:var(--muted)}
+.lcard details .rules{margin-top:8px;color:var(--ink)}
+.count{color:var(--muted);font-size:13px;margin:0 0 10px}
+footer{margin-top:44px;color:var(--muted);font-size:13px}
+@media(max-width:600px){.scroll table{min-width:640px}.rules li{grid-template-columns:minmax(0,1fr);gap:0}.hrow{grid-template-columns:minmax(0,8em) minmax(0,1fr) 2em}svg.wk text{font-size:22px}svg.cum text{font-size:17px}svg.cum text.end{font-size:19px}.tile .v{font-size:26px}}
+@media(prefers-reduced-motion:no-preference){.lcard{transition:opacity .15s}}
+</style>
+<main class="wrap">
+<header class="top">
+  <div><h1>การเรียนรู้ของเอเจนต์</h1><p class="sub" id="sync">กำลังโหลดข้อมูล…</p></div>
+  <div class="actions"><span class="live" id="live"></span><button type="button" id="sample" hidden>ดูตัวอย่างข้อมูลจำลอง</button><button type="button" class="primary" id="refresh">รีเฟรช</button></div>
+</header>
+<div id="banner"></div>
+<div id="content" aria-live="polite"></div>
+<footer>บทเรียนเป็นกฎการทำงานเท่านั้น ไม่ใช่ข้อเท็จจริงสำหรับคำตอบ · บันทึกหลังผู้ใช้อนุมัติ หรือบันทึกอัตโนมัติเฉพาะวิธีทำงานทั่วไปที่ความเสี่ยงต่ำ · บทเรียนที่รอตัดสินยังไม่ถูกใช้งาน · หน้านี้ไม่แสดงข้อความที่ถูกปฏิเสธหรือลบ และไม่แสดงชื่อไฟล์</footer>
+</main>
+<script>
+{
+const COL={'Game':'#4C8DFF','Automation':'#4CC38A','Security':'#F2A93C','Data Quality':'#B48CFF','Web App':'#3CC8D8','Core':'#F27BB0'};
+const ORDER=Object.keys(COL),MON=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const BUDGET=30,WARN=25,WEEKS=12,TOP=10,RECENT=10,CARD_RULES=3,CARD_CHIPS=6,NO_TOPIC='ไม่ระบุหัวข้อ',TREND_DAYS=28,TREND_MIN=3;
+const OK=new Set(['approved','edited','auto']),VERD={auto:['บันทึกอัตโนมัติ','auto'],forgotten:['ลบแล้ว','bad'],approved:['อนุมัติ','ok'],edited:['แก้แล้วอนุมัติ','ok'],rejected:['ไม่อนุมัติ','bad']};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?new Date(+m[1],+m[2]-1,+m[3]):null};
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const weekStart=d=>addDays(d,-((d.getDay()+6)%7));
+const tdate=(d,short)=>{if(typeof d==='string')d=parse(d);return d?d.getDate()+' '+MON[d.getMonth()]+(short?'':' '+(d.getFullYear()+543)):'—'};
+const pct=r=>r==null?'—':Math.round(r*100)+'%';
+const num=v=>Number(v)||0;
+let real=[],pending=[],meta=null,sample=false,db=null,cluster='',topic='',verdict='',live='',loaded=false;
+const opened=new Set();
+
+function norm(id,d){d=d||{};return{id,name:String(d.name||id),cluster:COL[d.cluster]?d.cluster:'Core',lessons:num(d.lessons),lines:num(d.lines),last:String(d.last||''),approved:num(d.approved),rejected:num(d.rejected),rules:Array.isArray(d.rules)?d.rules.map(r=>({d:String(r&&r.d||''),t:String(r&&r.t||NO_TOPIC),r:String(r&&r.r||'')})):[],log:Array.isArray(d.log)?d.log.map(e=>({d:String(e&&e.d||''),v:VERD[e&&e.v]?e.v:'rejected',r:String(e&&e.r||'')})):[]}}
+
+function makeSample(){
+  let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;const today=new Date();
+  const spec=[['Game Systems Coder','Game',[['Save','Load an old save file after each change to the save format'],['Clock','Test the day change at midnight first'],['Input','List every input action before adding one'],['Stack','Count the stack size after each pickup']]],
+   ['Game Lead','Game',[['Scope','Write the milestone test before the task list'],['Order','ทำภาพก่อน แล้วค่อยทำหน้าจอ']]],
+   ['Game Reviewer','Game',[['Evidence','Open the scene file before reporting a missing node']]],
+   ['Files & Excel Automation Coder','Automation',[['Excel','Pin openpyxl version in requirements']]],
+   ['Security Lead','Security',[['Scope','Ask scope and ownership before any scan']]],
+   ['Data Quality','Data Quality',[['Totals','Reconcile totals across periods before outlier checks']]],
+   ['Web App Reviewer','Web App',[['Review','Check the plan file list before reading code']]],
+   ['Bug Fixer','Core',[]],['Code Mentor','Core',[]],['Architect Advisor','Core',[]]];
+  return spec.map((x,i)=>{const rules=[],log=[];const n=x[2].length?(i===0?9:2+Math.floor(rnd()*4)):0;
+    for(let k=0;k<n;k++){const p=x[2][k%x[2].length],d=addDays(today,-Math.floor(rnd()*80));const v=rnd()<.25?'rejected':(rnd()<.2?'edited':'approved');
+      log.push({d:iso(d),v,r:v==='rejected'?'':p[1]});if(v!=='rejected')rules.push({d:iso(d),t:p[0],r:p[1]+(k>=x[2].length?' ('+k+')':'')})}
+    const last=rules.map(r=>r.d).sort().pop()||'';
+    return norm('s'+i,{name:x[0],cluster:x[1],lessons:rules.length,lines:rules.length*2,last,approved:log.filter(e=>e.v!=='rejected').length,rejected:log.filter(e=>e.v==='rejected').length,rules,log})});
+}
+
+const data=()=>sample?makeSample():real;
+const rows=A=>A.flatMap(a=>a.log.map(e=>Object.assign({},e,{aid:a.id,name:a.name,cluster:a.cluster})));
+const seen=A=>A.filter(a=>!cluster||a.cluster===cluster);
+
+function tiles(A){
+  const all=rows(A),total=A.reduce((s,a)=>s+a.lessons,0),learn=A.filter(a=>a.lessons).length,near=A.filter(a=>a.lines>=WARN).length;
+  const dates=A.map(a=>a.last).concat(all.map(e=>e.d)).filter(Boolean).sort(),last=dates[dates.length-1];
+  const rate=all.length?all.filter(e=>OK.has(e.v)).length/all.length:null;
+  const today=new Date(),win=(a,b)=>{const x=all.filter(e=>e.d>=iso(a)&&e.d<=iso(b));return x.length<TREND_MIN?null:x.filter(e=>OK.has(e.v)).length/x.length};
+  const rec=win(addDays(today,-(TREND_DAYS-1)),today),prev=win(addDays(today,-(2*TREND_DAYS-1)),addDays(today,-TREND_DAYS));
+  let tl;if(rec==null)tl='ข้อเสนอยังไม่พอ (ต้องมี ≥3)';else if(prev==null)tl='ยังเทียบช่วงก่อนไม่ได้';else{const c=Math.round((rec-prev)*100);tl=c>0?'▲ ดีขึ้น '+c+' จุด จาก 4 สัปดาห์ก่อน':c<0?'▼ ลดลง '+(-c)+' จุด จาก 4 สัปดาห์ก่อน':'เท่าเดิมกับ 4 สัปดาห์ก่อน'}
+  const t=(v,l,c)=>'<div class="tile '+(c||'')+'"><div class="v">'+esc(v)+'</div><div class="l">'+esc(l)+'</div></div>';
+  return '<section class="tiles" aria-label="ตัวชี้วัดหลัก">'+t(learn+'/'+A.length,'เอเจนต์ที่มีบทเรียน')+t(total,'บทเรียนทั้งหมด')+t(tdate(last),'อัปเดตล่าสุด')+t(pct(rate),'อัตราอนุมัติข้อเสนอ')+t(pct(rec),'อัตราอนุมัติ 4 สัปดาห์ล่าสุด · '+tl,rec!=null&&prev!=null&&rec<prev?'warn':'')+t(sample?0:pending.length,'บทเรียนที่รอตัดสิน',!sample&&pending.length?'warn':'')+t(near,'ไฟล์ใกล้เต็ม (≥'+WARN+'/'+BUDGET+' บรรทัด)',near?'warn':'')+'</section>';
+}
+
+function weekly(A){
+  const all=rows(A).filter(e=>OK.has(e.v)),last=weekStart(new Date()),weeks=[];
+  for(let i=WEEKS-1;i>=0;i--)weeks.push(addDays(last,-7*i));
+  const b={};weeks.forEach(w=>b[iso(w)]={});
+  all.forEach(e=>{const d=parse(e.d);if(!d)return;const k=iso(weekStart(d));if(b[k])b[k][e.cluster]=(b[k][e.cluster]||0)+1});
+  const peak=Math.max(0,...weeks.map(w=>Object.values(b[iso(w)]).reduce((s,n)=>s+n,0)));
+  if(!peak)return '<p class="empty">ยังไม่มีบทเรียนที่อนุมัติใน 12 สัปดาห์ล่าสุด</p>';
+  const W=720,H=248,L=32,BM=38,T=10,pw=W-L-8,ph=H-BM-T,slot=pw/WEEKS,bw=slot*.62,step=Math.max(1,Math.ceil(peak/4)),ceil=step*Math.ceil(peak/step);
+  let s='<svg class="wk" viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="บทเรียนที่อนุมัติต่อสัปดาห์ แยกตามกลุ่ม">';
+  for(let t=0;t<=ceil;t+=step){const y=T+ph-ph*t/ceil;s+='<line x1="'+L+'" x2="'+(W-8)+'" y1="'+y.toFixed(1)+'" y2="'+y.toFixed(1)+'" stroke="#24314A"/><text x="'+(L-6)+'" y="'+(y+4).toFixed(1)+'" text-anchor="end">'+t+'</text>'}
+  const used=[];
+  weeks.forEach((w,i)=>{const x=L+slot*i+(slot-bw)/2;let base=T+ph;ORDER.forEach(c=>{const n=b[iso(w)][c]||0;if(!n)return;if(used.indexOf(c)<0)used.push(c);const h=ph*n/ceil;base-=h;s+='<rect x="'+x.toFixed(1)+'" y="'+base.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="2" fill="'+COL[c]+'"><title>'+esc(c)+' · '+esc(tdate(w,true))+': '+n+' บทเรียน</title></rect>'});
+    if(i%2===0)s+='<text x="'+(x+bw/2).toFixed(1)+'" y="'+(H-8)+'" text-anchor="middle">'+esc(tdate(w,true))+'</text>'});
+  return s+'</svg><div class="legend">'+used.map(c=>'<span><i class="sw" style="background:'+COL[c]+'"></i>'+esc(c)+'</span>').join('')+'</div>';
+}
+
+function topAgents(A){
+  const top=A.filter(a=>a.lessons).sort((a,b)=>b.lessons-a.lessons||a.name.localeCompare(b.name)).slice(0,TOP);
+  const idle=A.filter(a=>!a.lessons).map(a=>a.name).sort();
+  const note=idle.length?'<details class="idle" data-id="idle"'+(opened.has('idle')?' open':'')+'><summary>ยังไม่มีบทเรียน '+idle.length+' เอเจนต์</summary><ul>'+idle.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul></details>':'';
+  if(!top.length)return '<p class="empty">ยังไม่มีเอเจนต์ที่มีบทเรียน</p>'+note;
+  const peak=top[0].lessons;
+  return '<div role="list" aria-label="เอเจนต์ที่มีบทเรียนมากที่สุด">'+top.map(a=>'<div class="hrow" role="listitem"><span class="hname" title="'+esc(a.cluster)+'">'+esc(a.name)+'</span><span class="htrack"><i style="width:'+(a.lessons/peak*100).toFixed(0)+'%;background:'+COL[a.cluster]+'"></i></span><span class="hval">'+a.lessons+'</span></div>').join('')+'</div>'+note;
+}
+
+function cumulative(A){
+  const per={};rows(A).filter(e=>OK.has(e.v)&&parse(e.d)).forEach(e=>per[e.d]=(per[e.d]||0)+1);
+  const days=Object.keys(per).sort();if(!days.length)return '<p class="empty">ยังไม่มีบทเรียนที่อนุมัติ</p>';
+  let t=0;const pts=days.map(d=>[d,t+=per[d]]),peak=t,first=parse(days[0]),last=parse(days[days.length-1]),span=Math.max(Math.round((last-first)/864e5),1);
+  const W=520,H=220,L=34,R=44,BM=26,T=14,pw=W-L-R,ph=H-BM-T,step=Math.max(1,Math.ceil(peak/4)),ceil=step*Math.ceil(peak/step);
+  const X=d=>L+pw*(pts.length>1?Math.round((parse(d)-first)/864e5)/span:1),Y=v=>T+ph-ph*v/ceil;
+  let s='<svg class="cum" viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="บทเรียนสะสม รวม '+peak+' บทเรียน">';
+  for(let k=0;k<=ceil;k+=step){const y=Y(k);s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y.toFixed(1)+'" y2="'+y.toFixed(1)+'" stroke="#24314A"/><text x="'+(L-6)+'" y="'+(y+4).toFixed(1)+'" text-anchor="end">'+k+'</text>'}
+  let p='';pts.forEach((q,i)=>{const x=X(q[0]).toFixed(1);p+=i?'H'+x+'V'+Y(q[1]).toFixed(1):'M'+x+','+Y(0).toFixed(1)+'V'+Y(q[1]).toFixed(1)});
+  const ex=X(pts[pts.length-1][0]);
+  s+='<path d="'+p+'V'+Y(0).toFixed(1)+'Z" fill="#4C8DFF" fill-opacity=".18"/><path d="'+p+'" fill="none" stroke="#4C8DFF" stroke-width="2.5"/><circle cx="'+ex.toFixed(1)+'" cy="'+Y(peak).toFixed(1)+'" r="4" fill="#4C8DFF"/><text class="end" x="'+(ex+8).toFixed(1)+'" y="'+(Y(peak)+4).toFixed(1)+'">'+peak+'</text>';
+  s+=days.length>1?'<text x="'+X(days[0]).toFixed(1)+'" y="'+(H-6)+'">'+esc(tdate(days[0],true))+'</text><text x="'+ex.toFixed(1)+'" y="'+(H-6)+'" text-anchor="end">'+esc(tdate(days[days.length-1],true))+'</text>':'<text x="'+ex.toFixed(1)+'" y="'+(H-6)+'" text-anchor="end">'+esc(tdate(days[0],true))+'</text>';
+  return s+'</svg>';
+}
+
+function rulesList(list){return '<ul class="rules">'+list.map(r=>'<li><time>'+esc(tdate(r.d))+'</time><span>'+esc(r.r)+'</span></li>').join('')+'</ul>'}
+function cards(A){
+  const show=seen(A).filter(a=>a.lessons).sort((a,b)=>b.lessons-a.lessons||a.name.localeCompare(b.name));
+  if(!show.length)return '<p class="empty">ยังไม่มีบทเรียนที่อนุมัติ</p>';
+  return '<div class="lcards">'+show.map(a=>{
+    const tc={};a.rules.forEach(r=>tc[r.t]=(tc[r.t]||0)+1);
+    const topics=Object.entries(tc).sort((x,y)=>y[1]-x[1]||x[0].localeCompare(y[0]));
+    const newest={};a.rules.forEach(r=>{if(!(r.r in newest)||r.d>newest[r.r])newest[r.r]=r.d});
+    const rl=Object.entries(newest).map(e=>({r:e[0],d:e[1]})).sort((x,y)=>(y.d||'').localeCompare(x.d||''));
+    const dim=topic&&!tc[topic];
+    const chips=topics.slice(0,CARD_CHIPS).map(t=>'<button type="button" data-topic="'+esc(t[0])+'" aria-pressed="'+(topic===t[0])+'">'+esc(t[0])+' <b>×'+t[1]+'</b></button>').join('')+(topics.length>CARD_CHIPS?'<span class="more">+'+(topics.length-CARD_CHIPS)+'</span>':'');
+    const more=rl.length>CARD_RULES?'<details data-id="'+esc(a.id)+'"'+(opened.has(a.id)?' open':'')+'><summary>ดูทั้งหมด ('+rl.length+')</summary>'+rulesList(rl.slice(CARD_RULES))+'</details>':'';
+    return '<article class="lcard'+(dim?' dim':'')+'" style="border-left-color:'+COL[a.cluster]+'"><header><h3>'+esc(a.name)+'</h3><span class="muted">'+esc(a.cluster)+' · '+a.lessons+' บทเรียน</span></header><div class="chips">'+chips+'</div>'+rulesList(rl.slice(0,CARD_RULES))+more+'</article>'}).join('')+'</div>';
+}
+
+function table(A){
+  const show=seen(A).sort((a,b)=>ORDER.indexOf(a.cluster)-ORDER.indexOf(b.cluster)||b.lessons-a.lessons||a.name.localeCompare(b.name));
+  const body=show.map(a=>{const p=a.approved+a.rejected,rate=p?a.rejected/p:null,tone=a.lines>BUDGET?'bad':a.lines>=WARN?'warn':'',bad=p>=4&&rate>.5;
+    return '<tr><td>'+esc(a.name)+'</td><td><i class="sw" style="background:'+COL[a.cluster]+'"></i>'+esc(a.cluster)+'</td><td class="n">'+a.lessons+'</td><td><div class="bar '+tone+'" title="'+a.lines+'/'+BUDGET+'"><i style="width:'+Math.min(a.lines/BUDGET,1)*100+'%"></i></div><div class="muted">'+a.lines+'/'+BUDGET+'</div></td><td class="n">'+a.approved+'/'+p+'</td><td class="n"><span class="chip '+(bad?'bad':'')+'">'+pct(rate)+'</span></td><td>'+esc(tdate(a.last))+'</td></tr>'}).join('');
+  return '<div class="scroll"><table><thead><tr><th>เอเจนต์</th><th>กลุ่ม</th><th class="n">บทเรียน</th><th>งบบรรทัด</th><th class="n">อนุมัติ/เสนอ</th><th class="n">อัตราปฏิเสธ</th><th>อัปเดตล่าสุด</th></tr></thead><tbody>'+body+'</tbody></table></div>';
+}
+
+const WAIT={security:'ความปลอดภัย/สิทธิ์',external:'เนื้อหาจากภายนอก','changes-a-rule':'กระทบกฎเดิม',merge:'รวมบทเรียน','learning-manager':'ของ Learning Manager','auto-process':'มาจาก /auto-process',unsure:'ไม่แน่ใจ'};
+function normPending(d){return(d&&Array.isArray(d.items)?d.items:[]).map(p=>{p=p||{};const s=k=>String(p[k]||'');return{id:s('id'),d:s('d'),t:s('t'),r:s('r'),w:s('w'),k:s('k'),a:s('a'),s:s('s'),name:s('name'),cluster:COL[p.cluster]?p.cluster:'Core',g:Array.isArray(p.g)?p.g.map(String):[]}})}
+function waiting(){
+  const show=(sample?[]:pending).filter(p=>!cluster||p.cluster===cluster);
+  if(!show.length)return '<p class="empty">ไม่มีบทเรียนที่รอตัดสิน</p>';
+  return '<p class="count">'+show.length+' รายการ · ยังไม่ถูกใช้งาน · ตัดสินใน Claude ด้วย /review-lessons</p><div class="pend">'+show.map(p=>'<article class="lcard" style="border-left-color:'+COL[p.cluster]+'"><header><h3>'+esc(p.name)+' · '+esc(p.t)+'</h3><span class="muted">'+esc(p.id)+' · '+esc(tdate(p.d))+'</span></header><p class="rule">'+esc(p.r)+'</p>'+(p.w?'<p class="muted">ที่มา: '+esc(p.w)+'</p>':'')+(p.s?'<p>ข้อความที่แนะนำ: '+esc(p.s)+'</p>':'')+(p.a?'<p>คำแนะนำ: '+esc(p.a)+'</p>':'')+'<div class="chips">'+(p.g.length?p.g.map(g=>'<span class="chip '+(g==='security'?'bad':'warn')+'">'+esc(WAIT[g]||g)+'</span>').join(''):'<span class="chip">'+(p.a?'รอตัดสิน':'รอจัดประเภท')+'</span>')+'</div></article>').join('')+'</div>';
+}
+
+function feed(A){
+  const all=rows(seen(A)).filter(e=>!verdict||(verdict==='ok'?OK.has(e.v):!OK.has(e.v))).sort((a,b)=>b.d.localeCompare(a.d)).slice(0,RECENT);
+  const f=[['','ทั้งหมด'],['ok','อนุมัติ'],['bad','ไม่อนุมัติ']].map(x=>'<button type="button" data-verdict="'+x[0]+'" aria-pressed="'+(verdict===x[0])+'">'+x[1]+'</button>').join('');
+  const body=all.map(e=>{const v=VERD[e.v];return '<tr><td>'+esc(tdate(e.d))+'</td><td>'+esc(e.name)+'</td><td><span class="chip '+v[1]+'">'+v[0]+'</span></td><td>'+(e.r?esc(e.r):'<span class="muted">—</span>')+'</td></tr>'}).join('');
+  return '<div class="picker" style="margin:0 0 12px" role="group" aria-label="กรองผล">'+f+'</div>'+(all.length?'<div class="scroll"><table><thead><tr><th>วันที่</th><th>เอเจนต์</th><th>ผล</th><th>บทเรียน</th></tr></thead><tbody>'+body+'</tbody></table></div>':'<p class="empty">ยังไม่มีข้อเสนอบทเรียนในช่วงนี้</p>');
+}
+
+function render(){
+  const A=data(),content=$('content');
+  const total=real.reduce((s,a)=>s+a.lessons,0);
+  $('sample').hidden=!(sample||total===0);$('sample').textContent=sample?'กลับไปดูข้อมูลจริง':'ดูตัวอย่างข้อมูลจำลอง';
+  $('banner').innerHTML=sample?'<p class="note">ตัวอย่าง: นี่คือข้อมูลจำลอง ไม่ใช่บทเรียนจริง กดปุ่มด้านบนเพื่อกลับไปดูข้อมูลจริง</p>':'';
+  if(!A.length){content.innerHTML='<div class="panel" style="margin-top:24px"><p class="empty">ยังไม่มีข้อมูลซิงก์เข้ามา<br>ข้อมูลจะปรากฏหลังบันทึกบทเรียนครั้งแรกและซิงก์โดย Claude · ลองกดปุ่ม "ดูตัวอย่างข้อมูลจำลอง" เพื่อดูหน้าตา</p></div>';$('sample').hidden=false;return}
+  const names=ORDER.filter(c=>A.some(a=>a.cluster===c));
+  const picker='<div class="picker" role="group" aria-label="กรองตามกลุ่ม">'+['ทั้งหมด'].concat(names).map((n,i)=>'<button type="button" data-cluster="'+(i?esc(n):'')+'" aria-pressed="'+((i?n:'')===cluster)+'">'+esc(n)+'</button>').join('')+'</div>';
+  const shown=seen(A).filter(a=>a.lessons).length;
+  content.innerHTML=tiles(A)+picker+'<h2>บทเรียนที่รอตัดสิน</h2><div class="panel">'+waiting()+'</div><h2>บทเรียนที่บันทึกต่อสัปดาห์</h2><div class="panel">'+weekly(seen(A))+'</div><div class="grid2"><section><h2>เอเจนต์ที่เรียนมากที่สุด</h2><div class="panel">'+topAgents(seen(A))+'</div></section><section><h2>บทเรียนสะสม</h2><div class="panel">'+cumulative(seen(A))+'</div></section></div><h2>สิ่งที่เอเจนต์เรียนรู้</h2><div class="panel"><p class="count">แสดง '+shown+' เอเจนต์'+(cluster?' ในกลุ่ม '+esc(cluster):'')+(topic?' · เน้นหัวข้อ '+esc(topic):'')+' · กดหัวข้อเพื่อเน้น กดซ้ำเพื่อยกเลิก</p>'+cards(A)+'</div><h2>รายเอเจนต์</h2><div class="panel">'+table(A)+'</div><h2>ข้อเสนอบทเรียนล่าสุด</h2><div class="panel">'+feed(A)+'</div>';
+}
+
+function stamp(){
+  const el=$('sync');
+  if(sample){el.textContent='กำลังแสดงข้อมูลจำลอง';return}
+  if(!meta||!meta.syncedAt){el.textContent=loaded?'ยังไม่เคยซิงก์ข้อมูล':'กำลังโหลดข้อมูล…';return}
+  const d=new Date(meta.syncedAt);if(isNaN(d)){el.textContent='ซิงก์ล่าสุด: ไม่ทราบเวลา';return}
+  const mins=Math.max(0,Math.round((Date.now()-d)/6e4)),ago=mins<1?'เมื่อสักครู่':mins<60?mins+' นาทีที่แล้ว':mins<1440?Math.round(mins/60)+' ชั่วโมงที่แล้ว':Math.round(mins/1440)+' วันที่แล้ว';
+  el.textContent='ซิงก์ล่าสุด '+tdate(d)+' '+pad(d.getHours())+':'+pad(d.getMinutes())+' ('+ago+') · ข้อมูลเข้ามาเมื่อ Claude บันทึกบทเรียน';
+}
+function setLive(kind,text){const el=$('live');el.className='live '+kind;el.textContent=text}
+function applyAgents(snap){real=snap.docs.map(d=>norm(d.id,d.data()));if(real.length)sample=false;loaded=true;render();stamp()}
+function applyPending(snap){pending=normPending(snap.exists?snap.data():null);render()}
+function applyMeta(snap){meta=snap.exists?snap.data():null;stamp()}
+const timer={};
+function watch(name,sub){timer[name]=setTimeout(()=>setLive('warn','เชื่อมต่อฐานข้อมูลไม่ได้ในขณะนี้ ข้อมูลอาจไม่ล่าสุด'),10000);
+  return (snap)=>{if(!snap.metadata.fromCache){clearTimeout(timer[name]);setLive('ok','ข้อมูลสด')}sub(snap)}}
+function fail(e){setLive('warn',e&&e.code==='revoked'?'สิทธิ์เข้าถึงข้อมูลถูกยกเลิก':'อ่านข้อมูลไม่สำเร็จ ('+(e&&e.code||'error')+')');loaded=true;render();stamp()}
+
+async function refresh(){
+  const b=$('refresh');b.disabled=true;
+  try{
+    if(!db){setLive('warn','ยังไม่ได้เชื่อมต่อฐานข้อมูล');return}
+    setLive('','กำลังรีเฟรช…');
+    const r=await Promise.all([db.collection('agents').get(),db.doc('meta/sync').get(),db.doc('meta/pending').get()]);
+    applyAgents(r[0]);applyMeta(r[1]);applyPending(r[2]);setLive('ok','รีเฟรชแล้ว '+new Date().toLocaleTimeString('th-TH'));
+  }catch(e){fail(e)}finally{b.disabled=false}
+}
+
+document.addEventListener('click',ev=>{
+  const t=ev.target.closest('button');if(!t)return;
+  if(t.id==='refresh'){refresh();return}
+  if(t.id==='sample'){sample=!sample;render();stamp();return}
+  if('cluster' in t.dataset){cluster=t.dataset.cluster;render()}
+  else if('topic' in t.dataset){topic=topic===t.dataset.topic?'':t.dataset.topic;render()}
+  else if('verdict' in t.dataset){verdict=t.dataset.verdict;render()}
+});
+$('content').addEventListener('toggle',ev=>{const d=ev.target;if(d.tagName==='DETAILS'&&d.dataset.id){d.open?opened.add(d.dataset.id):opened.delete(d.dataset.id)}},true);
+
+render();stamp();
+(async()=>{
+  try{db=await window.claude.use('db')}catch(e){db=null}
+  if(!db){loaded=true;setLive('warn','ยังไม่ได้เชื่อมต่อฐานข้อมูล (ต้องเข้าสู่ระบบ)');render();stamp();return}
+  db.collection('agents').onSnapshot(watch('a',applyAgents),fail);
+  db.doc('meta/sync').onSnapshot(watch('m',applyMeta),fail);
+  db.doc('meta/pending').onSnapshot(watch('p',applyPending),fail);
+})();
+}
+</script>

@@ -12,7 +12,7 @@ You are the base layer for all personas in this project's `.claude/agents/` libr
 - **Frontmatter**: every persona file starts with `name`, `description`, `model` in YAML frontmatter, followed by the system-prompt body; a `tools:` list may be added to restrict which tools the agent may call (e.g. read-only or output-only agents)
 - **Description field**: written for the picker — state who the persona is and when to invoke it, in one or two sentences
 - **Evidence discipline**: every persona reads the actual current file before reporting — never rely on memory, cached output, or prior-session context
-- **Lessons**: every active persona ends with a `## Lessons` section. It reads `.claude/lessons/<its-file>.md` (or gets the lines in its brief), passes lessons on when it delegates, and ends each report with `Lesson candidates:` or `none`. Personas never write lessons; the main session saves only user-approved lines (core-process Stage 10, step 8). `python -m agent_runtime audit` checks the wiring, the 30-line budget and PII
+- **Lessons**: every active persona ends with a `## Lessons` section. It reads `.claude/lessons/<its-file>.md` (or gets the lines in its brief), passes lessons on when it delegates, and ends each report with `Lesson candidates:` or `none`. Personas never write lessons; candidates go to a queue, `scripts/lessons_queue.py` saves the low-risk ones and the user decides the rest (core-process Stage 10, step 8). `python -m agent_runtime audit` checks the wiring, the 30-line budget, PII and secrets
 
 ## How Personas Work
 
@@ -36,6 +36,7 @@ Three main agents own the three areas; the build clusters sit under Project Mana
 - **Architect Advisor** (`architect-advisor-main-agent.md`) — Main Agent: oversees and develops the structure of this library; calls Code Mentor, Workflow Monitor, Bug Fixer, REA Lead
 - **Code Mentor** (`code-mentor-sub-agent.md`) — Sub Agent: explains and teaches this project's content
 - **Workflow Monitor** (`workflow-monitor-sub-agent.md`) — Sub Agent: status dashboard for this library's content
+- **Learning Manager** (`learning-manager-sub-agent.md`) — Sub Agent: classifies the lesson queue at the end of a task and drafts merges; read-only, called by the main session
 - **Bug Fixer** (`bug-fixer-sub-agent.md`) — Sub Agent: fixes library bugs (hooks, persona/skill/command inconsistencies); the writer in `/audit-chain`
 - **REA Lead** (`rea-lead-main-agent.md`) — Main Agent: operates the REA MCP server to analyze and deconstruct how an existing web app, app or package is built; works alone (no sub-agents); not a security agent
 
