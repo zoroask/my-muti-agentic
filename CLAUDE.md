@@ -91,7 +91,7 @@ These two skills load in every session. Apply their rules throughout; run their 
 ---
 
 ## Memory
-Project memory is stored in `C:\Users\zoroa\.claude\projects\D--my-muti-agentic\memory\`, indexed from `MEMORY.md`. Each entry is its own `.md` file with YAML frontmatter (`name`, `description`, `metadata.type`, `metadata.updated`). Types: `user`, `feedback`, `project`, `reference`. All `user` knowledge lives in one file, `user-profile.md`. Detail that does not fit an entry goes in `details/<name>.md`, opened only on demand.
+Project memory is stored in `~/.claude/projects/<project path with every other character than a letter or digit as "-">/memory/`, indexed from `MEMORY.md`. Each entry is its own `.md` file with YAML frontmatter (`name`, `description`, `metadata.type`, `metadata.updated`). Types: `user`, `feedback`, `project`, `reference`. All `user` knowledge lives in one file, `user-profile.md`. Detail that does not fit an entry goes in `details/<name>.md`, opened only on demand.
 
 Budget (the single source for these numbers; memory is re-read every session):
 - `MEMORY.md`: index only, one line per entry: `- [type] name — description (≤15 words) #tag #tag → file.md`; max 40 lines

@@ -25,7 +25,10 @@ from db import (
     upsert_session,
 )
 
-TRANSCRIPT_DIR = Path(r"C:\Users\zoroa\.claude\projects\D--my-muti-agentic")
+# Claude Code names a project's folder after its path, with every character that
+# is not a letter or digit replaced by "-". The project is three folders up.
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+TRANSCRIPT_DIR = Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(PROJECT_ROOT))
 
 logger = logging.getLogger(__name__)
 

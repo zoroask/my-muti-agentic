@@ -16,7 +16,7 @@
 | R3 | Token usage split by skill | Functional | Must | Each skill name appears as its own row/chart segment |
 | R4 | Token usage split by command | Functional | Must | Each command name appears as its own row/chart segment |
 | R5 | Unattributed turns shown as "main session" category | Functional | Should | Any turn not matching R2–R4 is counted under "main session" |
-| R6 | Data source: .jsonl transcripts in `C:\Users\zoroa\.claude\projects\D--my-muti-agentic\` (read-only) | Constraint | Must | App reads only from that path; source files never modified |
+| R6 | Data source: .jsonl transcripts in `~/.claude/projects/<project>/` (read-only) | Constraint | Must | App reads only from that path; source files never modified |
 | R7 | Store only token counts, names, session IDs, timestamps; no prompt/response text | Constraint | Must | Stored data inspection shows no prompt or response text |
 | R8 | No LLM calls; no additional API cost | Constraint | Must | Network inspector shows zero calls to any LLM API |
 | R9 | Dashboard includes a date-range filter | Functional | Must | User selects start/end date; only sessions in that range shown |
@@ -303,7 +303,7 @@ Done check for Milestone 1: Browser opens to dark dashboard at localhost:8000; s
 
 ## Start → Goal List
 
-**Start:** No tool exists; .jsonl transcripts accumulate in `C:\Users\zoroa\.claude\projects\D--my-muti-agentic\` with no way to view token counts by category.
+**Start:** No tool exists; .jsonl transcripts accumulate in `~/.claude/projects/<project>/` with no way to view token counts by category.
 
 **Goal:** Browser opens to a dark Minimal-clean dashboard at localhost:8000, shows token totals (input, output, cache read, cache write) by agent, skill, command and main session with a date-range filter; Refresh re-scans transcripts; all assets load offline.
 
@@ -545,7 +545,7 @@ sequenceDiagram
 │                               │ data/tokens.db (SQLite)│ │
 │                               └────────────────────────┘ │
 │                                                           │
-│  C:\Users\zoroa\.claude\projects\D--my-muti-agentic\     │
+│  ~/.claude/projects/<project>/                           │
 │  *.jsonl  ← read-only; never written by this app (R6)    │
 └──────────────────────────────────────────────────────────┘
 No external network calls. Frontend assets in backend/dist/ (R13).
