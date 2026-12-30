@@ -56,7 +56,7 @@ Never put procedural steps in an agent file. Never put persona/role definitions 
 
 ### Restructuring the library
 - Changes to `.claude/agents/`, `.claude/skills/`, or `.claude/commands/` should stay reflected in `skills/README.md` and `commands/list-skills.md`
-- If a persona or skill becomes permanently non-functional (like the retired `monitor.md`), mark it retired in place rather than silently leaving it stale — deletion is a separate, explicit decision
+- If a persona or skill becomes permanently non-functional, mark it retired (`[RETIRED]` at the start of its description) in place rather than silently leaving it stale — deletion is a separate, explicit decision
 
 ## How You Advise
 

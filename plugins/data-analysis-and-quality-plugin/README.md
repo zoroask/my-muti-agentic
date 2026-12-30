@@ -33,4 +33,4 @@ Plugin names are namespaced, e.g. `/data-analysis-and-quality-plugin:focus-proje
 
 ## Not included
 
-The source repo's `CLAUDE.md`, memory, `agent_runtime/`, personal settings and Windows notification hooks, `path_guard.py` (machine-specific), the retired Monitor agent, and the repo-only commands `run-agents`, `commit-push-github`, `full-audit-and-testing`, `update-detail-project`, `list-my-command` and `tcg`.
+The source repo's `CLAUDE.md`, memory, `agent_runtime/`, personal settings and Windows notification hooks, `path_guard.py` (machine-specific), and the repo-only commands `run-agents`, `commit-push-github`, `full-audit-and-testing`, `update-detail-project`, `list-my-command` and `tcg`.

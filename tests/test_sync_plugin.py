@@ -99,9 +99,9 @@ class SyncPluginTest(unittest.TestCase):
         self.assertEqual((self.root / TARGET).read_text(), "fresh\n")
 
     def test_excluded_files_are_skipped(self):
-        self.put(".claude/agents/monitor-agent.md", "retired\n")
+        self.put(".claude/agents/learning-manager-sub-agent.md", "not in the plugin\n")
         self.commit()
-        self.assertIsNone(self.status("plugins/data-analysis-and-quality-plugin/agents/monitor-agent.md"))
+        self.assertIsNone(self.status("plugins/data-analysis-and-quality-plugin/agents/learning-manager-sub-agent.md"))
 
     def test_orphan_reported_but_plugin_only_skill_is_not(self):
         self.put(TARGET, "left behind\n")

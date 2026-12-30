@@ -53,8 +53,7 @@ REVIEWER_AGENTS = {
 
 # (source dir, plugin dir, recursive, excluded names). Paths are relative to ROOT.
 MAPPINGS = [
-    (".claude/agents", "agents", False, {"monitor-agent.md", "learning-manager-sub-agent.md",
-                                                *REVIEWER_AGENTS}),
+    (".claude/agents", "agents", False, {"learning-manager-sub-agent.md", *REVIEWER_AGENTS}),
     (
         ".claude/commands",
         "commands",

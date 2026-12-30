@@ -120,7 +120,7 @@ Everything below is custom to this project. Icons mark function: 👑 main agent
   - 🖥️ **Web-Review Lead** (`/review-website`) → Reviewers (UX & Accessibility ‖ Content ‖ Technical & SEO ‖ Trust & Conversion) → code evidence check; P0–P3 findings and lens scores for one page at desktop, tablet and mobile.
 - 📐 **Design Lead** — requirement audit, UI spec, design package; under `/project-design` it writes only the `DESIGN.md` draft.
 - 🔬 **REA Lead** — drives the `rea` MCP server to analyse how software is built.
-- 🧰 **Support** — Bug Fixer, Code Mentor, Workflow Monitor, base-agent (shared contract); Monitor is retired.
+- 🧰 **Support** — Bug Fixer, Code Mentor, Workflow Monitor, base-agent (shared contract).
 
 ### 🛠️ Skills (`.claude/skills/<name>/SKILL.md`)
 

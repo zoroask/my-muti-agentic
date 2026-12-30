@@ -47,7 +47,7 @@ State clearly in the system prompt:
 Any `.claude/agents/*.md` file is automatically available as a subagent — no separate registration step is needed.
 
 ### Naming convention: main agent vs. sub agent
-Every persona (except `base-agent.md` and the retired `monitor-agent.md`) is filed as `<kebab-name>-main-agent.md` or `<kebab-name>-sub-agent.md`:
+Every persona (except `base-agent.md`) is filed as `<kebab-name>-main-agent.md` or `<kebab-name>-sub-agent.md`:
 - **Main agent** — coordinates a cluster and calls its sub-agents; declares this with a `**Role:** Main Agent — ...` line at the top of its body and a `## Sub-Agents You Can Call` section naming exactly who and when
 - **Sub agent** — invoked directly, or by a main agent, to do one focused job; declares this with a `**Role:** Sub Agent — ...` line
 

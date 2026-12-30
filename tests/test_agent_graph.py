@@ -43,7 +43,7 @@ class AgentGraphTest(unittest.TestCase):
         self.assertEqual(self.run_graph("--check")[0], 0, "run python scripts/agent_graph.py --write")
 
     def test_every_agent_is_listed_once(self):
-        files = {p.name for p in (ROOT / ".claude" / "agents").glob("*.md")} - {"base-agent.md", "monitor-agent.md"}
+        files = {p.name for p in (ROOT / ".claude" / "agents").glob("*.md")} - {"base-agent.md"}
         self.assertEqual({a.file for a in self.agents}, files)
         self.assertEqual(len(self.agents), len(files))
         self.assertTrue(all(a.task for a in self.agents))

@@ -20,7 +20,7 @@ Each `.md` file under `.claude/agents/` is a full subagent definition: the front
 
 ## Naming Convention — Main Agents and Sub Agents
 
-Every persona file except this one and the retired `monitor-agent.md` is suffixed `-main-agent.md` or `-sub-agent.md`, and declares which it is via a `**Role:**` line at the top of its body:
+Every persona file except this one is suffixed `-main-agent.md` or `-sub-agent.md`, and declares which it is via a `**Role:**` line at the top of its body:
 - **Main agent** — coordinates a cluster and calls its sub-agents by name (a `## Sub-Agents You Can Call` section lists exactly who and when)
 - **Sub agent** — invoked directly, or by a main agent, to do one focused job
 
@@ -56,9 +56,6 @@ Three main agents own the three areas; the build clusters sit under Project Mana
 
 ### Audit & Testing Core — correctness and security
 - **PA Right-Hand Audit & Testing** (`pa-right-hand-audit-testing-main-agent.md`) — Main Agent: audits the library and tests security, internal and external; calls Automation Reviewer, Web App Reviewer and Game Reviewer for sub-project reviews, and delegates defensive security reviews to Security Lead; the verdict step of `/audit-chain`
-
-### Retired
-- **Monitor** — retired; see `monitor-agent.md`
 
 ## Web App Cluster — Pipeline Personas (`pipeline-*-agent.md`)
 

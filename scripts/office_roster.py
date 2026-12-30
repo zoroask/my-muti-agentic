@@ -33,7 +33,7 @@ PREFIX = [
     ("project-manager-", "projects"), ("design-lead-", "projects"),
     ("learning-manager-", "library"), ("architect-", "library"), ("bug-fixer-", "library"), ("code-mentor-", "library"), ("workflow-monitor-", "library"),
 ]
-SKIP = {"base-agent", "monitor-agent"}  # the shared contract and a retired persona
+SKIP = {"base-agent"}  # shared contract, not a persona
 NAME = re.compile(r"^name:\s*(.+?)\s*$", re.M)
 ABOUT = re.compile(r"^description:\s*(.+?)\s*$", re.M)
 ABOUT_MAX = 170
