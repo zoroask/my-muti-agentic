@@ -32,6 +32,11 @@ REQ_MAX = 40
 LISTS = ("deferred", "unverified", "unresolved")
 NOTE_MAX = 200
 LIST_MAX = 100
+# Library files the user may unlock for one run, named one by one before "go". Never the files
+# that enforce the run itself, `.env`, settings or lessons.
+UNLOCKABLE = re.compile(r"CLAUDE[.]md|(?:agent_runtime|[.]claude/(?:agents|skills|commands|hooks))"
+                        r"(?:/[\w-][\w.-]*)+[.]\w+")
+ENFORCERS = {".claude/hooks/auto_mode.py", ".claude/hooks/commit_gate.py"}
 AGENT_MAX = 60  # agents in one run
 CLUSTERS = ("library", "audit", "projects", "webapp", "automation", "game", "reviewer", "rea", "security", "other")
 ROLES = ("lead", "design", "coder", "reviewer", "auditor", "other")
@@ -124,6 +129,11 @@ def set_requirement(status: dict, ident: str, text: str, state: str) -> bool:
     return True
 
 
+def unlockable(path: str) -> bool:
+    """True for one exact library file (no folder, no `..`) that a run may be allowed to change."""
+    return bool(UNLOCKABLE.fullmatch(path)) and path.lower() not in ENFORCERS
+
+
 def add_item(status: dict, name: str, text: str) -> None:
     item = clean(text)
     if item and item not in status[name] and len(status[name]) < LIST_MAX:
@@ -177,6 +187,8 @@ def build_parser() -> argparse.ArgumentParser:
                         help="add an item to " + ", ".join(LISTS))
     parser.add_argument("--req", nargs=3, action="append", default=[], metavar=("ID", "TEXT", "STATE"),
                         help="add or update a requirement; STATE is " + ", ".join(REQ_STATES))
+    parser.add_argument("--unlock", action="append", default=[], metavar="FILE",
+                        help="library file this run may change; only before the user says go")
     parser.add_argument("--agent", help=f"sub-agent name (max {NAME_MAX} characters)")
     parser.add_argument("--at", choices=STAGES, help="stage zone the sub-agent works in (with --agent)")
     parser.add_argument("--agent-state", choices=AGENT_STATES, help="sub-agent state (with --agent)")
@@ -229,6 +241,13 @@ def main(argv: list[str] | None = None) -> int:
                 parser.error(f"no run yet, use --init first: {path}")
             status = json.loads(path.read_text(encoding="utf-8"))
 
+        for name in args.unlock:
+            if any(s["id"] == "confirm" and s["state"] == "done" for s in status["stages"]):
+                parser.error("--unlock: the list is fixed after the user says go")
+            if not unlockable(name):
+                parser.error(f"--unlock: not a library file that can be unlocked: {name}")
+            if name not in status.setdefault("unlocked", []):
+                status["unlocked"].append(name)
         if args.declared is not None:
             status["calls_declared"] = args.declared
         if args.calls is not None:

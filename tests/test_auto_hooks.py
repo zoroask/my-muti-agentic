@@ -1,6 +1,7 @@
 """commit_gate and auto_mode hooks, run as real scripts in a scratch project."""
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -332,6 +333,60 @@ class AutoModeTest(HookCase):
                            ("--agent X --at build --agent-state failed --cluster audit", 0)):
             with self.subTest(args):
                 self.assertEqual(self.bash(f"{tool} {args}"), code)
+
+    def unlock_run(self, *names):
+        """A new gate whose run record lists these files, written past the script's own check."""
+        self.start()
+        shutil.rmtree(self.root / "runs/auto-process", ignore_errors=True)
+        self.status("--init", "--title", "t", "--declared", "5")
+        self.list_unlocked(*names)
+
+    def list_unlocked(self, *names):
+        self.write("runs/auto-process/demo/status.json", json.dumps({**self.saved(), "unlocked": list(names)}))
+
+    def edit(self, name):
+        return self.event("PreToolUse", tool_name="Edit", tool_input={"file_path": name})[0]
+
+    def test_only_files_unlocked_before_go_are_open(self):
+        self.unlock_run("CLAUDE.md", ".claude/hooks/path_guard.py", ".claude/agents/new-one.md")
+        self.say("go")
+        root = self.root.as_posix()
+        for name in ("CLAUDE.md", f"{root}/CLAUDE.md", ".claude/hooks/path_guard.py", f"{root}/.claude/agents/new-one.md"):
+            with self.subTest(name):
+                self.assertEqual(self.edit(name), 0)
+        for command in ("echo x >> CLAUDE.md", "sed -i s/a/b/ ./.claude/hooks/path_guard.py",
+                        "python -c \"open('CLAUDE.md','w').write('x')\""):
+            with self.subTest(command):
+                self.assertEqual(self.bash(command), 0)
+        for name in (".claude/hooks/env_guard.py", ".claude/hooks/auto_mode.py", ".claude/settings.json", ".env",
+                     "CLAUDE.md/../.claude/hooks/auto_mode.py", ".claude/agents/other.md", "agent_runtime/audit.py",
+                     ".claude/hooks/path_guard.py/../auto_mode.py", ".claude/lessons/log.md"):
+            with self.subTest(name):
+                self.assertEqual(self.edit(name), 2)
+        for command in ("echo x > CLAUDE.md; echo x > .claude/hooks/env_guard.py", "cp CLAUDE.md .claude/settings.json",
+                        "sed -i s/a/b/ CLAUDE.md .claude/hooks/auto_mode.py", "echo x > .claude/hooks/path_guard.py*",
+                        "git commit -m x", "git push", "rm CLAUDE.md"):
+            with self.subTest(command):
+                self.assertEqual(self.bash(command), 2)
+
+    def test_nothing_is_unlocked_without_the_users_go_or_after_it(self):
+        self.unlock_run()
+        self.say("go")
+        self.list_unlocked("CLAUDE.md")
+        self.assertEqual(self.edit("CLAUDE.md"), 2)
+        self.unlock_run("CLAUDE.md")
+        self.status("--stage", "confirm", "--state", "done")
+        self.assertTrue(self.blocked())
+        self.assertEqual(self.edit("CLAUDE.md"), 2)
+
+    def test_files_that_enforce_the_run_are_never_unlocked(self):
+        bad = (".claude/hooks/auto_mode.py", ".claude/hooks/commit_gate.py", ".claude/settings.json", ".env",
+               ".claude/lessons/log.md", ".claude/hooks", "agent_runtime/../.env", ".claude/agents/.env")
+        self.unlock_run(*bad)
+        self.say("go")
+        for name in bad:
+            with self.subTest(name):
+                self.assertEqual(self.edit(name), 2)
 
     def test_parallel_agents_are_all_recorded_and_the_budget_blocks(self):
         self.start()

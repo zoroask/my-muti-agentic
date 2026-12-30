@@ -4,6 +4,7 @@
 One script for several events (it reads `hook_event_name`):
 - UserPromptExpansion / UserPromptSubmit: follow the mode (gate, on, off).
 - PreToolUse: while full-operating mode is on, block what its Guardrails forbid.
+  Library files the run listed before the user typed "go" are open for that run.
 - SubagentStart / SubagentStop: record each agent and the call count in the run.
 
 State: `runs/hook-state/<session id>.json` (gitignored). Reading shell text is a
@@ -176,12 +177,32 @@ def mode_is_on(state):
     return mode == "on" or (mode == "gate" and stage_done(current_run(state), "confirm"))
 
 
+def unlocked_files(state):
+    """The library files this run lists, checked again here: the record is only text."""
+    run = current_run(state)
+    names = run[1].get("unlocked") if run else None
+    if not isinstance(names, list) or not names:
+        return []
+    sys.path.insert(0, str(HERE.parents[1] / "scripts"))
+    import auto_status
+
+    return [name for name in names if isinstance(name, str) and auto_status.unlockable(name)]
+
+
+def open_unlocked(text, state):
+    """Text with each unlocked file replaced by a neutral word, so only other protected files match."""
+    root = re.escape(ROOT.as_posix().rstrip("/"))
+    for name in state.get("unlocked") or []:
+        text = re.sub(r"(?<![\w./-])(?:" + root + r"/|[.]/)?" + re.escape(name) + r"(?![\w./*?{\[-])", "UNLOCKED", text, flags=re.I)
+    return text
+
+
 def on_command(data):
     path = state_file(data)
     state = load(path)
     if data.get("command_name") == "auto-process":
         since = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
-        state.update(auto="gate", since=since, session=str(data.get("session_id") or ""))
+        state.update(auto="gate", unlocked=[], since=since, session=str(data.get("session_id") or ""))
     elif state.get("auto"):
         state.pop("auto")  # the user started another command
     else:
@@ -203,8 +224,11 @@ def on_prompt(data):
         state.pop("auto")
         save(path, state)
     elif mode == "gate" and short and plain_go(prompt):
-        state["auto"] = "on"
+        # Fixed at the user's own "go": a later change of the run record opens nothing.
+        state.update(auto="on", unlocked=unlocked_files(state))
         save(path, state)
+        if state["unlocked"]:
+            print("[auto-mode] on; unlocked for this run: " + ", ".join(state["unlocked"]))
 
 
 def drop_reads(command):
@@ -229,10 +253,10 @@ def drop_reads(command):
     return " ; ".join(" ".join(part) for part in parts if part and part[0] not in READERS)
 
 
-def writes_protected(command):
+def writes_protected(command, state):
     """True when the command writes to a protected file, not when it only names one."""
-    code = plain(drop_reads(command))
-    command = plain(command)
+    code = open_unlocked(plain(drop_reads(command)), state)
+    command = open_unlocked(plain(command), state)
     targets = [match.group(1) for match in REDIRECT.finditer(command)]
     for match in VERB.finditer(NOISE.sub(" ", REDIRECT.sub(" ", command))):
         verb, rest = match.group(1).lower(), match.group(2)
@@ -268,7 +292,7 @@ def on_tool(data):
             deny(f"sub-agent budget used: {run[1]['calls_used']} of {run[1]['calls_declared']} declared (limit 120%).")
         return
     target = plain(str(tool_input.get("file_path") or tool_input.get("notebook_path") or ""))
-    if target and PROTECTED.search(target):
+    if target and PROTECTED.search(open_unlocked(target, state)):
         deny(f"this file is protected in the mode: {target}")
     command = str(tool_input.get("command") or "")
     blocked = sorted(git_subcommands(re.sub(r"\bstash\s+(?:list|show)\b", "log", command)) & GIT_BLOCKED)
@@ -282,7 +306,7 @@ def on_tool(data):
     run = current_run(state) if changes else None
     if run and any(not flag.startswith("ca") or int(count or 0) < run[1].get("calls_used", 0) for flag, count in changes):
         deny("the call budget is fixed after \"go\"; only the user can raise it, and the count never goes down.")
-    if writes_protected(command):
+    if writes_protected(command, state):
         deny("this command writes to a protected file.")
 
 
