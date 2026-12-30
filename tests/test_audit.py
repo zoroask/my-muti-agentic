@@ -12,7 +12,7 @@ from agent_runtime import audit, cli, report
 PERSONA = """---
 name: {name}
 description: "A persona."
-model: claude-sonnet-4-6
+model: sonnet
 ---
 
 You are {name}.
@@ -128,6 +128,13 @@ class FakeProjectTests(unittest.TestCase):
         self.assertTrue(any("no `name:`" in message for message in messages))
         self.assertTrue(any("duplicate agent name" in message for message in messages))
         self.assertTrue(any("body is empty" in message for message in messages))
+
+    def test_dated_model_id_is_reported(self):
+        write(self.root / ".claude/agents/old.md",
+              "---\nname: Old\ndescription: x\nmodel: claude-sonnet-4-6\n---\n\nBody.")
+        check = audit.check_personas(self.root)
+        self.assertEqual([f.severity for f in check.findings], ["L"])
+        self.assertIn("dated model id", check.findings[0].message)
 
     def test_tracked_file_covered_by_gitignore_is_high(self):
         def run(*args):
@@ -305,6 +312,60 @@ class FakeProjectTests(unittest.TestCase):
         write(self.root / "CLAUDE.md", "# Project")
         inventory = audit.take_inventory(self.root)
         self.assertEqual(audit.files_of(inventory, "Root files"), ["CLAUDE.md"])
+
+
+class LessonsTests(unittest.TestCase):
+    """Lesson files: budget, PII, owner agent, and persona wiring."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.addCleanup(self.temp.cleanup)
+
+    def persona(self, stem: str, lessons: bool = True, retired: bool = False) -> None:
+        description = "[RETIRED] old" if retired else "A persona."
+        body = "\n## Lessons\n- read them\n" if lessons else ""
+        write(
+            self.root / f".claude/agents/{stem}.md",
+            f"---\nname: {stem}\ndescription: {description}\nmodel: m\n---\n\nYou are {stem}.\n{body}",
+        )
+
+    def test_wired_personas_with_clean_lessons_pass(self):
+        self.persona("good")
+        write(self.root / ".claude/lessons/good.md", "- 2026-11-24 · rule\n")
+        write(self.root / ".claude/lessons/README.md", "about lessons\n")
+        check = audit.check_lessons(self.root)
+        self.assertTrue(check.passed, check.findings)
+        self.assertIn("1 lesson files, 1 personas wired", check.detail)
+
+    def test_unwired_active_persona_is_reported(self):
+        self.persona("plain", lessons=False)
+        self.persona("old", lessons=False, retired=True)
+        self.persona("base-agent", lessons=False)
+        messages = [(f.location, f.message) for f in audit.check_lessons(self.root).findings]
+        self.assertEqual(messages, [(".claude/agents/plain.md", "active persona has no `## Lessons` section")])
+
+    def test_orphan_lesson_file_is_reported(self):
+        write(self.root / ".claude/lessons/ghost.md", "- rule\n")
+        messages = [f.message for f in audit.check_lessons(self.root).findings]
+        self.assertTrue(any("no agent file named ghost.md" in m for m in messages))
+
+    def test_log_file_skips_owner_and_budget_but_not_pii(self):
+        rows = "".join(f"| 2026-11-24 | good | approved | rule {n} |\n" for n in range(40))
+        write(self.root / ".claude/lessons/log.md", rows)
+        self.assertEqual(audit.check_lessons(self.root).findings, [])
+        write(self.root / ".claude/lessons/log.md", rows + "| 2026-11-24 | good | rejected | mail a@b.co |\n")
+        messages = [f.message for f in audit.check_lessons(self.root).findings]
+        self.assertEqual(messages, ["lesson file contains an email address"])
+
+    def test_budget_and_pii_are_reported(self):
+        self.persona("good")
+        lines = "".join(f"- rule {n}\n" for n in range(31))
+        write(self.root / ".claude/lessons/good.md", lines + "- ask a@b.co or 081-234-5678\n")
+        findings = audit.check_lessons(self.root).findings
+        self.assertTrue(any("over the 30-line budget" in f.message for f in findings))
+        self.assertEqual({f.message for f in findings if f.severity == "H"},
+                         {"lesson file contains an email address", "lesson file contains a phone number"})
 
 
 class ReportTests(unittest.TestCase):
@@ -508,6 +569,21 @@ class RealProjectAuditTests(unittest.TestCase):
     def test_report_renders_for_the_real_project(self):
         html = report.render(self.result)
         self.assertIn("Files audited", html)
+
+
+class TrackedHygieneTests(unittest.TestCase):
+    def test_files_in_a_thai_named_folder_are_checked(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            names = {"\u0e40\u0e2d\u0e01\u0e2a\u0e32\u0e23/.env": "H", "\u0e40\u0e2d\u0e01\u0e2a\u0e32\u0e23/a.pdf": "H",
+                     "docs/\u0e04\u0e39\u0e48\u0e21\u0e37\u0e2d/b.pdf": "H"}
+            for name in names:
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_text("x", encoding="utf-8")
+            for args in (["init", "-q"], ["add", "-A"]):
+                subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
+            found = {f.location: f.severity for f in audit.check_tracked_hygiene(root).findings}
+        self.assertEqual(found, names)
 
 
 if __name__ == "__main__":

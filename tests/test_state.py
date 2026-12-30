@@ -41,6 +41,24 @@ class ClassifyTests(unittest.TestCase):
         self.assertTrue(passed)
         self.assertEqual(findings, [])
 
+    def test_audit_without_proof_fails(self):
+        for text in ("", "Audit not performed.", "I could not open the files.", "The result is not AUDIT CLEAN.",
+                     "- [X] [H] wrong path", "AUDIT CLEAN is not possible: no access",
+                     "- [ ] security: not checked, no access", "- [ ] ok\n| H | key leaked |",
+                     "- [ ] ok\n[H] 0.0.0.0 bind exposes it", "[H] env_guard is broken", "1. [M] stale doc"):
+            with self.subTest(text):
+                passed, findings = state.classify("audit", text)
+                self.assertFalse(passed)
+                self.assertTrue(findings)
+
+    def test_audit_proof_forms_pass(self):
+        for text in (CLEAN, "**AUDIT CLEAN \u2014 no issues found**", "Verdict: AUDIT CLEAN", "AUDIT CLEAN\n[H] 0 | [M] 0", "AUDIT CLEAN \u2014 all checks passed",
+                     "- [ ] CORS: outsiders have no access \u2014 OK", "- [ ] unable to push .env \u2014 OK", "BLOCKED paths: none found\n- [ ] ok",
+                     "SKILLS\n  [ ] OK",
+                     "- [ ] [L] naming \u2014 OK"):
+            with self.subTest(text):
+                self.assertEqual(state.classify("audit", text), (True, []))
+
     def test_json_pass(self):
         passed, findings = state.classify("json", '{"status": "PASS"}')
         self.assertTrue(passed)
@@ -113,6 +131,11 @@ class AuditChainTests(unittest.TestCase):
         self.assertEqual(self.run.pass_number, 2)
         self.assertEqual(self.run.step_index, 0)
         self.assertEqual(self.run.findings, ["- [x] still broken"])
+
+    def test_blocked_audit_stops_the_run(self):
+        self.drive_to_verdict()
+        self.run.record(self.chain, AUDITOR, "BLOCKED: no access to the files")
+        self.assertEqual(self.run.status, BLOCKED)
 
     def test_identical_findings_twice_stalls_instead_of_looping(self):
         self.drive_to_verdict()

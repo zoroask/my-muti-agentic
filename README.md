@@ -169,3 +169,5 @@ Everything below is custom to this project. Icons mark function: 👑 main agent
 python -m unittest discover -s tests -t .
 python -m agent_runtime audit --strict
 ```
+
+GitHub Actions (`.github/workflows/audit.yml`) runs `audit --strict`, which includes the tests, on every pull request and every push to `master`. It needs no secrets and calls no model; the HTML report is kept as the `audit-report` artifact.

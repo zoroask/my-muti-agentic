@@ -265,20 +265,40 @@ def has_blocked(output: str) -> bool:
     return False
 
 
-AUDIT_FINDING = re.compile(r"^\s*[-*]?\s*\[x\]\s+\S")
+AUDIT_FINDING = re.compile(r"^[\s>*\d.)-]*\[x\]\s+\S", re.IGNORECASE)
+# A line that starts with a severity tag, or a table row. A count of zero and a
+# legend line ("[H] High - blocks the run") are not findings.
+SEVERITY = re.compile(
+    r"^(?:[\s>*#\d.)-]*\[[HML]\]|\s*\|\s*\[?[HML]\]?\s*\|)"
+    r"(?!\W*(?:0|none)\s*(?:$|[|,;)])|\s+(?:High|Medium|Low)\s*[-\u2014\u2013:])"
+)
+CHECKED = re.compile(r"^[\s>*-]*\[ \]\s*\S")
+NOT_DONE = re.compile(r"\bnot (?:checked|audited|verified|tested|reviewed)\b|[:\u2014-]\s*(?:no access|unable to)\b", re.IGNORECASE)
+AUDIT_CLEAN = re.compile(r"^[\s>*#`_\"'-]*(?:(?:verdict|result|status)\W*)?AUDIT CLEAN\W*(?:no (?:issues|findings|problems)\b.*|all\b.*\bpass(?:ed)?\b.*)?$",
+                         re.IGNORECASE)
 
 
 def classify(mode: str, output: str) -> tuple[bool, list[str]]:
     """Decide PASS/FAIL from a verifier agent's output.
 
-    "audit" — findings are the lines marked `[x]`; a clean report has none.
+    "audit" — findings are the lines marked `[x]`, else those that start with a
+              severity tag or say that an item was not checked. A pass also
+              needs proof that the audit ran: an `AUDIT CLEAN` line or at least
+              one `[ ]` line.
     "json"  — the first JSON object must carry "status": "PASS".
     """
     if mode == "audit":
         # Only a line that *starts* with the marker is a finding; prose that
         # merely mentions "[x]" (a report header) must not fail the audit.
-        findings = [line.strip() for line in output.splitlines() if AUDIT_FINDING.match(line)]
-        return not findings, findings
+        lines = output.splitlines()
+        findings = [line.strip() for line in lines if AUDIT_FINDING.match(line)]
+        findings = findings or [line.strip() for line in lines if SEVERITY.search(line)
+                                or (CHECKED.search(line) and NOT_DONE.search(line))]
+        if findings:
+            return False, findings
+        if any(AUDIT_CLEAN.search(line) or CHECKED.search(line) for line in lines):
+            return True, []
+        return False, ["the report has no audit result: no AUDIT CLEAN line and no checked item"]
     if mode == "json":
         data = first_json_object(output)
         if data is None:

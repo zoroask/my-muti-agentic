@@ -15,6 +15,7 @@ import ast
 import re
 import subprocess
 import sys
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -59,7 +60,7 @@ MEMORY_INDEX_TARGET = re.compile(r"→\s*([\w.\-]+\.md)\s*$")
 MEMORY_PROFILE_TAG = re.compile(r"\((confirmed|corrected) \d{4}-\d{2}-\d{2}\)\s*$")
 # Shapes of real credentials. Matches are reported by file name only.
 MEMORY_SECRET = re.compile(
-    r"(sk-[A-Za-z0-9_\-]{20,}"
+    r"((?<![A-Za-z0-9])sk-[A-Za-z0-9_\-]{20,}"
     r"|gh[pousr]_[A-Za-z0-9]{30,}"
     r"|AKIA[0-9A-Z]{16}"
     r"|xox[abprs]-[A-Za-z0-9\-]{10,}"
@@ -189,6 +190,10 @@ def files_of(inventory: dict[str, list[str]], *categories: str) -> list[str]:
 # --- checks --------------------------------------------------------------
 
 
+# A dated id such as claude-sonnet-4-6 goes stale; base-agent asks for an alias.
+DATED_MODEL = re.compile(r"^claude-[a-z]+-\d")
+
+
 def check_personas(root: Path) -> Check:
     """Persona files must declare a name, description, model and a body."""
     directory = root / ".claude" / "agents"
@@ -217,6 +222,11 @@ def check_personas(root: Path) -> Check:
                 findings.append(
                     Finding(severity, "personas", relative, f"missing `{required}:` in frontmatter")
                 )
+        if DATED_MODEL.match(fields.get("model", "")):
+            findings.append(
+                Finding("L", "personas", relative,
+                        f"dated model id {fields['model']!r}; use an alias (sonnet, haiku, opus)")
+            )
         if not body.strip():
             findings.append(Finding("H", "personas", relative, "persona body is empty"))
         if fields.get("description", "").startswith("[RETIRED]"):
@@ -228,17 +238,49 @@ def check_personas(root: Path) -> Check:
 
 LESSONS_MAX_LINES = 30
 LESSON_PII = (
-    (re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"), "an email address"),
-    (re.compile(r"(?<!\d)0\d{1,2}[- ]?\d{3}[- ]?\d{4}(?!\d)"), "a phone number"),
+    (re.compile(r"[\w.+-]+\s?@\s?[\w-]+\.[\w.-]+|[\w.+-]+\s?[\[(]at[\])]\s?[\w-]+"
+                r"|\b\w+[._]\w+ at (?:[\w-]+\.)+(?:com|net|org|th|io|co|info|dev|edu|gov)\b", re.IGNORECASE), "an email address"),
+    (re.compile(r"(?<![\w.-])(?:\+?66[ .-]?|\(?0)\(?\d{1,2}\)?[ .-]?\d{3}[ .-]?\d{3,4}(?![\w-])"), "a phone number"),
+    (re.compile(r"(?<![\w-])\d-?\d{4}-?\d{5}-?\d{2}-?\d(?![\w-])"), "an ID number"),
+)
+# Shapes of secrets. A bare word such as "password" or "token" is not one; a value after it is.
+LESSON_SECRETS = (
+    MEMORY_SECRET,
+    re.compile(r"\bgithub_pat_\w{20,}|\bglpat-[\w-]{15,}|\bAIza[\w-]{30,}|\bya29\.[\w-]{20,}|\bASIA[0-9A-Z]{16}\b"
+               r"|\b[rs]k_(?:live|test)_\w{10,}|\bhf_\w{20,}|\bnpm_\w{30,}|\beyJ[\w-]{8,}\.[\w-]{8,}"
+               r"|hooks\.slack\.com/services/\S+|\bBearer\s+[\w.~+/-]{12,}|://[^\s/:@]+:[^\s/@]+@"),
+    # A named credential with a value: `password=...`, `token: "..."`, `the API key is ...`, `รหัสผ่าน: ...`.
+    re.compile(r"(?i)(?:pass(?:word|wd|phrase|key)|\bpwd|secret|token|api[ _-]?key|access[ _-]?key|private[ _-]?key"
+               r"|credential|\botp|\bpin|รหัสผ่าน|รหัสลับ)[\w-]{0,12}[\"'`]?\s*(?:=|:|\bis\b|คือ)\s*[\"'`]?"
+               r"(?=[^\s\"'`]{0,60}[\d!@#$%^&*])[^\s\"'`<>\[\]]{4,}"),
+    re.compile(r"(?i)\b\w*(?:password|passwd|secret|token|api_?key)\w*=[\"']?[^\s\"'<>\[\]]{4,}"),
+    # The same without a separator, and `admin / ...`: only a value that mixes letters and digits.
+    re.compile(r"(?i)(?:password|passphrase|passwd|api[ _-]?key|รหัสผ่าน|\b(?:admin|root|username|login)\s*[/:])\s*[\"'`]?"
+               r"(?=[^\s\"'`]*\d)(?=[^\s\"'`]*[a-z])[\w!@#$%^&*-]{7,}"),
+    # A long random string: hex, or upper, lower and digits together.
+    re.compile(r"\b[0-9a-fA-F]{32,}\b|\b(?=\w*\d)(?=\w*[a-z])(?=\w*[A-Z])\w{28,}\b"),
 )
 # Shared conventions, not a persona that runs work, so it needs no lessons wiring.
 LESSONS_EXEMPT = {"base-agent"}
 # Every lesson candidate and its verdict; no owner agent and no line budget.
 LESSONS_LOG = "log.md"
+# Candidates waiting for the user (scripts/lessons_queue.py): no owner agent and no line budget either.
+LESSONS_QUEUE = "pending.md"
+
+
+def private_text(text: str) -> list[str]:
+    """What must never be in a lesson, the log or the queue: labels only, never the text itself."""
+    text = unicodedata.normalize("NFKC", text)
+    # Zero-width characters are dropped and Thai digits become 0-9, so neither hides a number.
+    text = "".join(str(unicodedata.digit(c)) if c.isdigit() else c for c in text if unicodedata.category(c) != "Cf")
+    found = [label for pattern, label in LESSON_PII if pattern.search(text)]
+    if any(pattern.search(text) for pattern in LESSON_SECRETS):
+        found.append("a secret")
+    return found
 
 
 def check_lessons(root: Path) -> Check:
-    """Agent lesson files stay small, free of PII, and tied to a real agent.
+    """Agent lesson files stay small, free of PII and secrets, and tied to a real agent.
 
     Every active persona must also carry a `## Lessons` section, or it never
     reads its lessons and never proposes new ones.
@@ -270,7 +312,7 @@ def check_lessons(root: Path) -> Check:
         if path.name == "README.md":
             continue
         text = path.read_text(encoding="utf-8-sig")
-        is_log = path.name == LESSONS_LOG
+        is_log = path.name in (LESSONS_LOG, LESSONS_QUEUE)
         if not is_log and path.stem not in stems:
             findings.append(Finding("M", "lessons", relative, f"no agent file named {path.stem}.md"))
         lines = [line for line in text.splitlines() if line.strip()]
@@ -279,11 +321,9 @@ def check_lessons(root: Path) -> Check:
                 "M", "lessons", relative,
                 f"{len(lines)} lines, over the {LESSONS_MAX_LINES}-line budget",
             ))
-        for pattern, label in LESSON_PII:
-            if pattern.search(text):
-                findings.append(Finding("H", "lessons", relative, f"lesson file contains {label}"))
+        findings += [Finding("H", "lessons", relative, f"lesson file contains {label}") for label in private_text(text)]
 
-    count = len([path for path in files if path.name not in ("README.md", LESSONS_LOG)])
+    count = len([path for path in files if path.name not in ("README.md", LESSONS_LOG, LESSONS_QUEUE)])
     return Check("Agent lessons", f"{count} lesson files, {wired} personas wired", findings)
 
 
@@ -495,17 +535,16 @@ def check_tracked_hygiene(root: Path) -> Check:
     """
     try:
         listed = subprocess.run(
-            ["git", "ls-files"],
+            ["git", "ls-files", "-z"],  # without -z git quotes non-ASCII paths
             cwd=root,
             capture_output=True,
-            text=True,
             timeout=30,
             check=True,
-        ).stdout
+        ).stdout.decode("utf-8", errors="replace")
     except (OSError, subprocess.SubprocessError):
         return Check("Git hygiene", "skipped: git unavailable", [])
 
-    tracked = [line.strip() for line in listed.splitlines() if line.strip()]
+    tracked = [path for path in listed.split("\0") if path]
     findings: list[Finding] = []
     for relative in tracked:
         for pattern, severity, message in TRACKED_RULES:
@@ -517,16 +556,15 @@ def check_tracked_hygiene(root: Path) -> Check:
     # the file was force-added or tracked before the rule existed.
     try:
         covered = subprocess.run(
-            ["git", "ls-files", "-ci", "--exclude-standard"],
+            ["git", "ls-files", "-ciz", "--exclude-standard"],
             cwd=root,
             capture_output=True,
-            text=True,
             timeout=30,
             check=True,
-        ).stdout.splitlines()
+        ).stdout.decode("utf-8", errors="replace").split("\0")
     except (OSError, subprocess.SubprocessError):
         covered = []
-    for relative in (line.strip() for line in covered if line.strip()):
+    for relative in filter(None, covered):
         findings.append(
             Finding("H", "hygiene", relative, "tracked although .gitignore covers it (git rm --cached)")
         )
