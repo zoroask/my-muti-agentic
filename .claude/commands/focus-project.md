@@ -17,20 +17,24 @@ subproject.
    Otherwise run `/giveme-design` for the subproject and task (it copies choices already in
    `DESIGN.md`), and wait for its approval.
    Skip only when no UI or logic choice exists (typo, rename, wording).
-3. Invoke Web App Lead with the task description, plus explicit
-   instructions:
+3. Act as **Web App Lead** in the main session: read
+   `.claude/agents/pipeline-planner-main-agent.md`, write its plan JSON
+   from the task and the approved recap, then call the Coders and the
+   Reviewer yourself. Never spawn the Lead as a sub-agent for this: a
+   sub-agent has no Agent tool, so it cannot call them. Rules for the run:
    - Every path in `frontend_files` / `backend_files` of its plan JSON
      must be prefixed with `my-project/<subproject>/`.
    - Omit `frontend_files` (and skip Frontend Coder) if the task has
      no UI component; omit `backend_files` (and skip Backend Coder)
      if it has no server/API component. Don't invoke a coder for a
      side that doesn't apply.
-   - Pass the approved recap; its rows go into the plan JSON `design_choices`.
-   - Drive its own orchestration of the Coders and Reviewer exactly as
-     defined in its existing system prompt (up to 3 review passes).
-4. Wait for Web App Lead's final result:
-   - **QUESTIONS:** relay its `missing` list, run `/giveme-design`, then invoke Web App Lead
-     again. Write nothing.
+   - Follow the persona's Orchestration section exactly (up to 3 review
+     passes). The Reviewer is always its own sub-agent call: never review
+     generated code yourself in its place.
+   - Copy the recap into `design_choices` of the plan JSON; the
+     Reviewer checks the code against it. A choice is missing: run
+     `/giveme-design` for it first and write nothing.
+4. Take the Reviewer's last result:
    - **FAIL after 3 passes:** report the remaining
      `frontend_feedback` / `backend_feedback` verbatim to the user.
      Write nothing to disk.
@@ -47,13 +51,15 @@ subproject.
 6. On "yes": write each file from the coders' `=== FILE ===` blocks to
    `my-project/<subproject>/`, preserving the relative paths from the
    plan JSON.
+7. When the work ends, whatever the result, run core-process Stage 10, step 8 if an
+   agent returned `Lesson candidates:`. Add the Web App Lead's own items yourself.
 
 ## Rules
 - Never write a generated file to disk before explicit user approval
   of the Before/After diff — this is not waived by the pipeline having
   already reached PASS internally.
 - Keep every generated path inside `my-project/<subproject>/`. If
-  Web App Lead returns a path escaping that directory, correct the
+  the plan holds a path escaping that directory, correct the
   prefix before showing the diff — never write outside it.
 - If a target file already exists, its current content is the
   "Before" — this command can overwrite existing app files (e.g. in

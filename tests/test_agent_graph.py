@@ -23,6 +23,7 @@ TASKS = (
     ("write fastapi endpoints", {"Web App Backend Coder"}),
     ("fix a broken hook script", {"Bug Fixer"}),
     ("ตรวจคุณภาพข้อมูล", {"Data Quality", "Data-QA-Agent"}),
+    ("สรุปเอกสารภาษาไทย", {"Thai-Doc Lead"}),
 )
 
 
@@ -52,6 +53,8 @@ class AgentGraphTest(unittest.TestCase):
         self.assertEqual(reviewer.lead, "Python Automation Lead")
         self.assertIn("python-automation-standards", reviewer.skills)
         self.assertEqual(self.by_name["Game Reviewer"].lead, "Game Lead")
+        self.assertEqual(self.by_name["Thai-Doc Reader (Facts)"].lead, "Thai-Doc Lead")
+        self.assertEqual(self.by_name["Web Reviewer (Content)"].lead, "Web-Review Lead")
         self.assertIn("/audit-chain", self.by_name["Bug Fixer"].commands)
         self.assertEqual(self.by_name["Game Lead"].lead, "")
 

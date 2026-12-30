@@ -53,6 +53,8 @@ NO_TOPIC = "ไม่ระบุหัวข้อ"
 # File-name prefix → cluster. Anything else is a core library agent.
 CLUSTERS: tuple[tuple[str, str], ...] = (
     ("game-", "Game"),
+    ("thaidoc-", "Reviewer-anything"),
+    ("webreview-", "Reviewer-anything"),
     ("automation-", "Automation"),
     ("python-automation-", "Automation"),
     ("security-", "Security"),

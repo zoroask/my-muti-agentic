@@ -38,9 +38,23 @@ RULES: list[tuple[str, str]] = [
     ("my-project/", "<project-root>/"),
 ]
 
+# These run code in scripts/, which the plugin does not ship.
+REVIEWER_AGENTS = {
+    "thaidoc-lead-main-agent.md",
+    "thaidoc-reader-content-sub-agent.md",
+    "thaidoc-reader-facts-sub-agent.md",
+    "thaidoc-reader-language-sub-agent.md",
+    "webreview-lead-main-agent.md",
+    "webreview-content-sub-agent.md",
+    "webreview-tech-seo-sub-agent.md",
+    "webreview-trust-sub-agent.md",
+    "webreview-ux-a11y-sub-agent.md",
+}
+
 # (source dir, plugin dir, recursive, excluded names). Paths are relative to ROOT.
 MAPPINGS = [
-    (".claude/agents", "agents", False, {"monitor-agent.md", "learning-manager-sub-agent.md"}),
+    (".claude/agents", "agents", False, {"monitor-agent.md", "learning-manager-sub-agent.md",
+                                                *REVIEWER_AGENTS}),
     (
         ".claude/commands",
         "commands",
@@ -51,12 +65,14 @@ MAPPINGS = [
             "full-audit-and-testing.md",
             "list-my-command.md",
             "review-lessons.md",  # needs scripts/lessons_queue.py
+            "review-thai-doc.md",  # these two need scripts/ too
+            "review-website.md",
             "run-agents.md",
             "tcg.md",
             "update-detail-project.md",
         },
     ),
-    (".claude/skills", "skills", True, {"code-map"}),  # needs scripts/, which the plugin does not ship
+    (".claude/skills", "skills", True, {"code-map", "thai-doc-review", "web-review"}),  # needs scripts/, which the plugin does not ship
 ]
 HOOKS = ["env_guard.py", "syntax_check.py"]
 

@@ -66,6 +66,8 @@ class ParsingTests(unittest.TestCase):
 
     def test_cluster_from_prefix(self):
         self.assertEqual(dash.cluster_of("game-lead-main-agent"), "Game")
+        self.assertEqual(dash.cluster_of("thaidoc-reader-facts-sub-agent"), "Reviewer-anything")
+        self.assertEqual(dash.cluster_of("webreview-trust-sub-agent"), "Reviewer-anything")
         self.assertEqual(dash.cluster_of("python-automation-lead-main-agent"), "Automation")
         self.assertEqual(dash.cluster_of("bug-fixer-sub-agent"), "Core")
 

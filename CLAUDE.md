@@ -69,6 +69,8 @@ Never put procedural steps in an agent file. Never put persona/role definitions 
 | `/project-review` | Read-only review of a my-project/ subproject's timeline, status and risks |
 | `/auto-process` | Full-operating mode: confirm requirements, design, team and budget once, then run core-process stages 1–8 for one task without the stage 6 STOP; 2+ cross-auditors, fix until it passes, open items listed at the end; no commit/push, no deletes, project only |
 | `/review-lessons` | Show the agent lessons that wait for a decision, with a recommendation and reason each; only the user approves, edits or rejects |
+| `/review-thai-doc` | Reviewer-anything, Thai Doc Review: three Readers summarize a Thai document or web page, code checks every quote, Readers cross-check; read-only |
+| `/review-website` | Reviewer-anything, Web Review: four Reviewers check one page's UX/UI, content, technical/SEO and trust with screenshots and code-measured evidence, then cross-check; read-only |
 | `/full-audit-and-testing` | Audit and test every file in the project and write `audit-report.html` |
 | `/language-mode` | Switch chat replies to Thai or English for this session |
 | `/commit-push-github` | Commit and push to GitHub, gated on the audit and test suite |

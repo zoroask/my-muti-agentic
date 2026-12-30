@@ -33,7 +33,7 @@ LISTS = ("deferred", "unverified", "unresolved")
 NOTE_MAX = 200
 LIST_MAX = 100
 AGENT_MAX = 60  # agents in one run
-CLUSTERS = ("library", "audit", "projects", "webapp", "automation", "game", "rea", "security", "other")
+CLUSTERS = ("library", "audit", "projects", "webapp", "automation", "game", "reviewer", "rea", "security", "other")
 ROLES = ("lead", "design", "coder", "reviewer", "auditor", "other")
 NAME_MAX = 60  # must hold every name in .claude/agents/
 

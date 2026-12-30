@@ -77,6 +77,15 @@ Builds Godot 4 games (GDScript, top-down pixel art) in `my-project/<game>/`, one
 - **Game UI Coder** (`game-ui-sub-agent.md`) — Sub Agent: HUD, hotbar, inventory screen, dialogue, menus
 - **Game Reviewer** (`game-reviewer-sub-agent.md`) — Sub Agent: read-only PASS/FAIL review of game files
 
+## Reviewer-anything Cluster (`thaidoc-*`, `webreview-*`)
+
+Two read-only front doors with code evidence checks and one cross-check round.
+
+- **Thai-Doc Lead** (`thaidoc-lead-main-agent.md`) — Main Agent: reviews a Thai document or web page with the three readers below
+- **Thai-Doc Reader (Content)** (`thaidoc-reader-content-sub-agent.md`), **(Facts)** (`thaidoc-reader-facts-sub-agent.md`), **(Language)** (`thaidoc-reader-language-sub-agent.md`) — Sub Agents
+- **Web-Review Lead** (`webreview-lead-main-agent.md`) — Main Agent: reviews one web page with the four reviewers below
+- **Web Reviewer (UX & Accessibility)** (`webreview-ux-a11y-sub-agent.md`), **(Content)** (`webreview-content-sub-agent.md`), **(Technical & SEO)** (`webreview-tech-seo-sub-agent.md`), **(Trust & Conversion)** (`webreview-trust-sub-agent.md`) — Sub Agents
+
 ## Security Learning Cluster — Defensive & Learning Personas (`security-*-agent.md`)
 
 Defensive-security and reverse-engineering **learning** agents. All follow the `security-learning-standards` skill: work only on systems the user owns, is authorized to test, or on CTF/sample material, and stay defensive — explain, detect, review, harden — never build exploits, malware or evasion. Security Lead is the single front door, invoked directly or by PA Right-Hand Audit & Testing; it applies the authorization gate and routes to the specialists. This cluster is library/learning support — it does not build `my-project/` sub-projects, so it sits outside Project Manager Core.
