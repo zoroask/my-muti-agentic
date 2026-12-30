@@ -30,7 +30,12 @@ import shlex
 import subprocess
 
 # ENV_GUARD_ROOT lets the tests point the guard at a scratch repo.
-PROJECT_ROOT = os.path.normpath(os.environ.get("ENV_GUARD_ROOT", "D:/my-muti-agentic"))
+# Claude Code sets CLAUDE_PROJECT_DIR; the last resort is this file's own project.
+PROJECT_ROOT = os.path.normpath(
+    os.environ.get("ENV_GUARD_ROOT")
+    or os.environ.get("CLAUDE_PROJECT_DIR")
+    or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+)
 
 # Commands are cut into segments at these separators, so a `--force` that
 # belongs to another command in a chain does not count.

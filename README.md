@@ -17,7 +17,7 @@ Claude Code configuration library for designing, prototyping and reviewing multi
 
 - **Agents / skills / commands** — Markdown with YAML frontmatter under `.claude/`
 - **Runtime & audit** — Python stdlib (`agent_runtime/`), no third-party deps
-- **Hooks** — Python (`path_guard.py`, `env_guard.py`, `syntax_check.py`) + PowerShell notifier
+- **Hooks** — Python (`path_guard.py`, `env_guard.py`, `commit_gate.py`, `auto_mode.py`, `syntax_check.py`) + PowerShell notifier
 - **MCP** — `rea` (`npx rea-agents@6.7.0`) and `local-llm` (`ollama_mcp.py`, needs `mcp[cli]<2`, `httpx`)
 
 ## Project Structure
@@ -142,7 +142,7 @@ Everything below is custom to this project. Icons mark function: 👑 main agent
 | `/giveme-design` | Choose UI/UX and logic options round by round; save an approved design recap before any build |
 | `/language-mode` | Switch chat replies to Thai or English for this session |
 | `/project-review` | Read-only review of a my-project/ subproject's timeline, status and risks |
-| `/auto-process` | Full-operating mode: confirm a requirement table, then run core-process stages 1–8 for one task without the stage 6 STOP; no commit/push, project only |
+| `/auto-process` | Full-operating mode: confirm requirements, design, team and budget once, then run core-process stages 1–8 for one task without the stage 6 STOP; 2+ cross-auditors, fix until it passes, open items listed at the end; no commit/push, no deletes, project only |
 | `/run-agents` | Drive a chain through `agent_runtime/` (order, pass and round caps, gates in code) |
 | `/full-audit-and-testing` | Audit and test every file and write `audit-report.html` |
 | `/commit-push-github` | Commit and push to GitHub, gated on the audit and test suite |
@@ -151,6 +151,8 @@ Everything below is custom to this project. Icons mark function: 👑 main agent
 
 - 🔒 **PreToolUse** (Write/Edit/Read/NotebookEdit/Glob/Grep/Bash/PowerShell) → `path_guard.py` — blocks paths outside the project root and memory root (`PATH_GUARD_ROOT`, `PATH_GUARD_MEMORY` override for tests).
 - 🔐 **PreToolUse** (Bash/PowerShell) → `env_guard.py` — blocks force-add, commit or push of `.env`-style files; fails closed.
+- ✅ **PreToolUse** (Bash/PowerShell) → `commit_gate.py` — runs the audit and tests before `git commit`; blocks on failure.
+- 🚦 **UserPromptExpansion / UserPromptSubmit / PreToolUse / SubagentStart / SubagentStop** → `auto_mode.py` — enforces the `/auto-process` Guardrails and records its sub-agents.
 - 🐍 **PostToolUse** (Write/Edit) → `syntax_check.py` — Python syntax check on every `.py` write.
 - 🔔 **Stop** (`settings.local.json`) → `notify_done.ps1` → `notify_popup.ps1` → `focus_session.ps1` — finish notification.
 

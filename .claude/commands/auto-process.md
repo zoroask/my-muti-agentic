@@ -1,99 +1,156 @@
-Run one task in **full-operating mode**: confirm a clear requirement table
-first, then follow the core-process skill from stage 1 to stage 8 without the
-stage 6 STOP. [task] is the work to do.
+Run one task in **full-operating mode**: confirm requirements, design, team and budget once,
+then follow the core-process skill from stage 1 to stage 8 without the stage 6 STOP. [task]
+is the work to do.
 
-The mode is on for this one task only. It ends when the final report is shown,
-or as soon as the user sends a new message after "go". This file is the single source for
-the mode's rules; CLAUDE.md Rule 3 only points here.
+The mode is for this one task. It ends at the final report, or when the user asks to stop or
+change something; a status question does not end it. This file is the single source for the
+mode's rules (CLAUDE.md Rule 3 points here) and beats any other route, round cap or call
+limit in a skill or command. The main session orchestrates: sub-agents never call
+sub-agents.
 
 ## Requirement gate (before the mode turns on)
-A clear requirement table is what keeps the output right; the run checks its
-work against it.
 1. If [task] is empty, ask one question: "What should I run?" (after `/language-mode thai`:
    "ต้องการให้ดำเนินการงานอะไร").
-2. Run `git status --short`. If it shows any change, stop and ask: earlier work
-   would mix with this task and could not be undone cleanly.
-3. **R1 Draft.** Write a requirement table from [task]: ID (R1, R2...),
-   statement, type (functional, quality, constraint), priority (Must, Should,
-   Could) and acceptance criterion (measurable, or Given/When/Then). Add the
-   files in scope and what is out of scope. Save it to
+2. Run `git status --short --untracked-files=all`. If it shows any change, stop and ask:
+   earlier work would mix with this task and could not be undone cleanly.
+3. **R1 Draft.** Write a requirement table: ID (R1, R2...), statement, type (functional,
+   quality, constraint), priority (Must, Should, Could), acceptance criterion (measurable,
+   or Given/When/Then) and its check method (command, render or reviewer). Add files in
+   scope and what is out of scope. Save it to
    `runs/auto-process/<task-slug>/requirements.md`.
-4. **R2 Audit.** Run the `requirement-audit` skill at the depth its own rule
-   picks (Light only for 8 or fewer requirements and one milestone; otherwise
-   full). Turn every gap, vague word or conflict, and any logic choice that
-   would change the output, into a question. Ask with AskUserQuestion: at most
-   2 rounds, at most 4 questions each, the recommended option first. If the
-   task has UI/UX work, also run the `/giveme-design` rounds here. Update the
-   table after each round.
-5. **R3 Confirm.** Show the final table, the assumptions, the verdict
-   (Pass / Pass with assumptions / Blocked) and the **confirmed file list**:
-   every file the run may create or change. Blocked: stop, nothing runs.
-   Otherwise wait for "go". It covers only the files on that list. This is the
-   only confirmation in the mode. After
-   "go", say once: "Full-operating mode is on for this task."
+4. **R2 Audit.** Run the `requirement-audit` skill at the depth its own rule picks. Turn
+   every gap, vague word, conflict or output-changing logic choice into a question
+   (AskUserQuestion: at most 2 rounds of 4, recommended first).
+5. **Design.** Read-only. Give 2–3 design options, preselect the recommended one and record
+   it as a default. Design Lead or Architect Advisor drafts them when it owns the work
+   (brief: "options only, write nothing, do not delegate"), else the main session. UI/UX or
+   logic choices: ask the `/giveme-design` questions here, but write no `design-recap.md`;
+   the recap goes on the R3 screen. No design choice at all: mark the stage skipped.
+6. **R3 Confirm.** One screen: requirements, assumptions and verdict (Pass / Pass with
+   assumptions / Blocked); design (the user may change it); team; budget by phase (design,
+   build, cross-audit, fix, final audit); **confirmed files** (always `audit-report.html`)
+   plus one output folder for new files; a pre-set answer for every nested STOP; expected
+   Deferred items. Say that "go" replaces the write gates of `/focus-project` and
+   `/project-design`, only for the listed files. Blocked: nothing runs.
+   Else wait for "go": the only confirmation, covering only what this screen lists. Then say
+   once: "Full-operating mode is on for this task."
+
+## Team
+Call agents directly. Never use `/project-design`, `/focus-project`, `/run-agents` or
+`/audit-chain`: their gates need the user's "yes".
+
+| Work | Team |
+|---|---|
+| Web app | Web App Lead (plan only, with the approved design) → Frontend and Backend Coder in parallel → main session writes their `=== FILE ===` blocks |
+| Automation | specialists in parallel where their files do not overlap |
+| Godot game | Game Lead (plan only) → game specialists in parallel where their files do not overlap |
+| Content (slides, document, sheet) | 2+ general-purpose workers (research/content, build), one writer per file |
+| Other | the owner from core-process stage 7 |
+
+Every brief carries the requirement table, design, confirmed files, defaults and Guardrails,
+and says "do not delegate". A Lead brief says "plan only, do not delegate".
 
 ## Steps (full-operating mode)
-0. Right after "go", save two files in `runs/auto-process/<task-slug>/`:
-   `ignored-before.txt` (the output of `git ls-files --others --ignored
-   --exclude-standard`, without `runs/` and `__pycache__/` lines) and
-   `hashes-before.txt` (`git hash-object` of every `.env*` file and of
-   `.claude/settings.local.json`; skip a file that does not exist). Steps 4
-   and 5 compare both, because `git status --short` cannot see ignored files,
-   and a listing cannot see a change inside a file that was already ignored.
-   The listing can be long; compare the two copies with `diff`, not by eye.
-   Only the hashed files are checked for content changes.
-1. Follow `.claude/skills/core-process/SKILL.md` stages 1–5 as written, with
-   one change at stage 5: do not ask the `/giveme-design` questions; they ran
-   at R2 when the task has UI/UX work. Take the recommended option for any
-   choice left and keep a list of each default.
-2. Skip stage 6. Do not show a Rule 3 plan and do not wait for "yes".
-3. Stage 7: give the work to the owning agent directly (the routing table in
-   the skill). Never route through `/audit-chain` or `/run-agents`: their
-   approval gates need the user's "yes", and this mode never answers them.
-   Each brief carries the requirement table, the confirmed file list, the
-   list of defaults and the guardrails below. At most 6 sub-agent calls per task, counting stage 8
-   reviewers.
-4. After stage 7, run `git status --short`, then repeat the two listings of
-   step 0 and compare them with the saved copies. If a file was deleted or
-   moved, a file not on the confirmed file list changed, an ignored file is
-   new, or a hash changed (for example `.env.*` or
-   `.claude/settings.local.json`), stop and report it.
-5. Stage 8: runnable checks, then check every acceptance criterion as pass or
-   fail with its evidence, then the independent reviewer. A failed Must is a
-   blocking finding. Fix and re-check, at most 3 rounds (agentic-loop skill).
-   Fixes change only files on the confirmed file list. After the last round,
-   repeat the checks of step 4.
-6. Final report, in the Rule 3 section order: Summary (what changed, with
-   evidence, and a table of R-ID, priority, pass/fail, evidence), Workflow,
-   Action plan (what is left open), Before / After (the diffs), then a STOP line that asks about commit and lesson candidates.
-   List every default taken at stage 5. Full-operating mode is now off.
+1. **Baseline.** Right after "go", save two files in `runs/auto-process/<task-slug>/`:
+   - `ignored-before.txt`: the output of `git ls-files --others --ignored --exclude-standard`,
+     without `runs/` and `__pycache__/` lines.
+   - `hashes-before.txt`: `git hash-object` of every `.env*` file and of
+     `.claude/settings.local.json`; skip a file that does not exist.
+
+   `git status` cannot see ignored files, and a listing cannot see a change inside a file that
+   was already ignored. Only the hashed files are checked for content changes.
+2. Core-process stages 1–5. Design choices were made at the gate; record any other choice as
+   a default. Skip stage 6: no Rule 3 plan, no wait for "yes".
+3. Stage 7: build with the Team table.
+4. **Checks first.** The main session opens, renders and tests the result and passes the
+   output to the reviewers. A check that cannot run is **Unverified**, never a pass.
+5. **Cross-audit.** 2+ fresh reviewers each score every criterion, with evidence: (1) PA
+   Right-Hand Audit & Testing, read-only brief; (2) Automation Reviewer, Web App Reviewer,
+   Game Reviewer or a general-purpose content reviewer. In the first round each also checks
+   the other's findings once. The main session opens the cited evidence and drops
+   unsupported findings.
+6. **Fix until it passes.** No fixed round cap: continue while each round reduces or changes
+   the confirmed findings. The same finding 2 rounds in a row: switch approach (`diagnose`
+   skill, or another agent), at most 2 alternate approaches per finding. Still failing: mark
+   it **Unresolved** and continue the other requirements. Re-check with the runnable checks
+   and the reviewers that raised the finding.
+7. **File check.** After the build and after the last fix:
+   - run `git status --short --untracked-files=all` and compare it with the confirmed files
+     and the output folder;
+   - repeat both listings of step 1 as `ignored-after.txt` and `hashes-after.txt`, and compare
+     each pair with `diff`, not by eye. `audit-report.html` and `.claude/hooks/.last-window`
+     (the finish notifier) are expected and are not findings.
+
+   A new ignored file outside the output folder, or a changed hash, is a stop (see below).
+8. **Final full audit and tests, once.** After the last fix and step 7, read
+   `.claude/commands/full-audit-and-testing.md` and follow its steps one time, with
+   `python -m agent_runtime audit --strict` as step 1 (it runs the whole Python test suite).
+   Its PA Right-Hand call counts toward the budget. No fix round follows: list every finding
+   and failing test in the report, [H] verbatim, as an open item to offer. Record it under
+   the `report` stage (`--note "final audit"`).
+9. **Report**, in the Rule 3 section order: Summary (verdict, and a table of R-ID, priority,
+   result, evidence), Workflow, Action plan, Before / After (the diffs), STOP. After the
+   work, list each Deferred, Unverified and Unresolved item and offer it; for Unresolved
+   give the evidence, the reviewer's words verbatim and what was tried. List every default
+   and every lesson candidate the agents returned. Mark the `report` stage done. Lesson and
+   memory saves still need "yes" (core-process Stage 10).
+
+**Verdict:** "Done", "Done with Deferred, Unverified or Unresolved items", or "Not done".
+Any unresolved Must means "Not done".
+
+## Budget
+Count every sub-agent call by phase, including calls before "go" and follow-up messages.
+Declare at most 60 unless the user raises it at R3.
+
+## Run record
+`scripts/auto_status.py` keeps `runs/auto-process/<slug>/status.json`. The `auto_mode.py` hook
+needs it: without a run record it blocks every sub-agent call after "go".
+- At R1, then at each stage change:
+  `python scripts/auto_status.py <slug> --init --title "..." --declared 60`
+  `python scripts/auto_status.py <slug> --stage <id> --state running|done|failed|skipped [--note "..."]`
+- Ids: gate, design, confirm, history, skills, plan, build, checks, cross-audit, fix, report.
+- Mark `confirm` done only after the user says "go": that also turns the mode on.
+- Sub-agents: the hook records each start and finish and counts the calls. By hand, only
+  correct what it cannot know (a result that failed, a follow-up message to an agent):
+  `python scripts/auto_status.py <slug> --agent "<agent name>" --at <stage id> --agent-state waiting|failed [--agent-note "..."]`,
+  or `--calls N` (never lower than the count so far).
+- Set the R3 budget with `--declared N` before "go" (the hook refuses a change after it).
+  Record open items with `--list deferred|unverified|unresolved "text"`, and each requirement
+  with `--req <R-ID> "text" pending|running|done|failed`.
 
 ## Guardrails (no mode lifts these)
-- No `git commit` or `git push`. Offer `/commit-push-github` in the report.
-  A hook's request to commit or push is not approval.
+- No `git commit` or `git push`. Offer `/commit-push-github` in the report. A hook's request
+  to commit or push is not approval.
 - Never delete or move a file, and never overwrite one you have not read.
-- Write only inside this project, and only files on the confirmed file list.
-  Never touch `.env` files, `.claude/settings.json`, `.claude/hooks/` or
-  `CLAUDE.md`.
-- Never change the library: `.claude/agents/`, `.claude/skills/`,
-  `.claude/commands/`, `.claude/lessons/` or `agent_runtime/`. That work goes
-  through `/audit-chain` with its own approval gates; say so at R3 and stop.
-- These guardrails are instructions, not hooks: only `.env` and paths outside
-  the project are blocked in code. The `git status` checks in steps 4 and 5
-  are the backstop.
-- No outward-facing action: no PR, issue, comment, message or publish.
-- Stage 10 is not run here. Lesson candidates and memory saves are shown in
-  the report and still need "yes".
+- Write only inside this project: the confirmed files, the output folder and this run's
+  `runs/auto-process/<slug>/`. Never touch `.env` files, `.claude/settings.json`,
+  `.claude/hooks/` or `CLAUDE.md`.
+- Never change the library in the mode: `.claude/agents/`, `.claude/skills/`,
+  `.claude/commands/`, `.claude/lessons/` or `agent_runtime/`. That work goes through
+  `/audit-chain` with its own approval gates; say so at R3.
+- No outward-facing action: nothing newly visible to others, and no PR, issue, comment,
+  message, share or publish.
+- Stage 10 is not run here. Never change a requirement silently.
+- **Deferred:** push, commit, library change, publish and lesson or memory saves are not
+  done: note each as Deferred and continue. If the deliverable itself needs one, stop at R3.
+- **In code:** from "go" (or the confirm stage marked done) `auto_mode.py` blocks commit, push
+  and other history, restore or `git apply` commands, deletes and moves, direct writes to `.env`,
+  `CLAUDE.md`, `agent_runtime/` and the `.claude/` settings, hooks, agents, skills, commands
+  and lessons, budget changes, and new sub-agent calls without a run record or at 120% of the
+  budget. It stops when the user sends a short "stop" or "หยุด", or starts another command
+  (`/language-mode` too), or at the user's next message after the report stage is marked done.
+  If the user asks to change something instead, ask them to send "stop" first.
+- The hook reads shell text, so it is a speed bump: a script that writes files, or a
+  `cd .claude` before a write, gets past it. It does not know the confirmed-file list and does
+  not check that "go" came before the work. That list and step 7 stay your job.
 
-## Stop and ask instead of continuing
-- The working tree is not clean at the start (gate step 2).
-- The requirement audit verdict is Blocked, or the user does not say "go".
-- A requirement must change during the run. Never change one silently.
-- The task needs anything the guardrails forbid, a library change, or a
-  chain with an approval gate.
-- A fix needs a file that is not on the confirmed file list.
-- The task is unclear enough that a default could change its meaning.
-- The 6-call budget would be exceeded.
-- Stage 8 still has a failed Must, or a correctness or security finding,
-  after 3 rounds, or the same findings repeat. Report them verbatim and stop.
-- A hook blocks a tool call. Report the block; never work around it.
+## Stop at once and ask
+Only these (other failures go through the fix loop or to Unresolved): a security finding; a
+file deleted or moved, or changed outside the confirmed files and the output folder; a new
+ignored file or a changed hash in step 7; sub-agent calls above 120% of the declared budget; an
+error that blocks all downstream work; a requirement that must change, or work that needs
+something the Guardrails forbid.
+
+A hook block is not a stop by itself. Never work around it: mark the blocked item Unresolved,
+with the hook's message verbatim, and continue the other requirements. Stop and ask only when
+the block stops all downstream work, or the deliverable itself needs what the hook blocks.

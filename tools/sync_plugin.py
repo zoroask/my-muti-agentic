@@ -46,6 +46,7 @@ MAPPINGS = [
         "commands",
         False,
         {
+            "auto-process.md",  # needs hooks and scripts the plugin does not ship
             "commit-push-github.md",
             "full-audit-and-testing.md",
             "list-my-command.md",

@@ -6,7 +6,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python \"D:/my-muti-agentic/.claude/hooks/path_guard.py\""
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/path_guard.py\"",
+            "onFailure": "block"
           }
         ]
       },
@@ -15,7 +16,25 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python \"D:/my-muti-agentic/.claude/hooks/env_guard.py\""
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/env_guard.py\"",
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/commit_gate.py\"",
+            "timeout": 200,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|NotebookEdit|Bash|PowerShell|Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/auto_mode.py\"",
+            "timeout": 30,
+            "onFailure": "block"
           }
         ]
       }
@@ -26,7 +45,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python \"D:/my-muti-agentic/.claude/hooks/syntax_check.py\""
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/syntax_check.py\""
           }
         ]
       },
@@ -35,7 +54,51 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python \"D:/my-muti-agentic/.claude/hooks/syntax_check.py\""
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/syntax_check.py\""
+          }
+        ]
+      }
+    ],
+    "UserPromptExpansion": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/auto_mode.py\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/auto_mode.py\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/auto_mode.py\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/auto_mode.py\"",
+            "timeout": 30
           }
         ]
       }

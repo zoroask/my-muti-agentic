@@ -16,16 +16,22 @@ import os
 import re
 
 # The *_ROOT overrides exist so the tests can point the guard at a temp tree.
-PROJECT_ROOT = os.path.normpath(os.environ.get("PATH_GUARD_ROOT", "D:/my-muti-agentic"))
+# Claude Code sets CLAUDE_PROJECT_DIR; the last resort is this file's own project.
+PROJECT_ROOT = os.path.normpath(
+    os.environ.get("PATH_GUARD_ROOT")
+    or os.environ.get("CLAUDE_PROJECT_DIR")
+    or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+)
+HOME = os.path.expanduser("~")
+# Claude Code names the memory folder after the project path, with every
+# character that is not a letter or digit replaced by "-".
 MEMORY_ROOT = os.path.normpath(
-    os.environ.get(
-        "PATH_GUARD_MEMORY",
-        r"C:\Users\zoroa\.claude\projects\D--my-muti-agentic\memory",
-    )
+    os.environ.get("PATH_GUARD_MEMORY")
+    or os.path.join(HOME, ".claude", "projects", re.sub(r"[^A-Za-z0-9]", "-", PROJECT_ROOT), "memory")
 )
 # Session scratchpads live here; the user allowed it on 2026-11-19.
 TEMP_ROOT = os.path.normpath(
-    os.environ.get("PATH_GUARD_TEMP", r"C:\Users\zoroa\AppData\Local\Temp\claude")
+    os.environ.get("PATH_GUARD_TEMP") or os.path.join(HOME, "AppData", "Local", "Temp", "claude")
 )
 ALLOWED_ROOTS = (PROJECT_ROOT, MEMORY_ROOT, TEMP_ROOT)
 

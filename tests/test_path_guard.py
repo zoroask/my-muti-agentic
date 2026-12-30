@@ -15,7 +15,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from agent_runtime import registry
+from agent_runtime import audit, registry
 
 HOOK = registry.project_root() / ".claude" / "hooks" / "path_guard.py"
 BLOCKED = 2
@@ -47,6 +47,29 @@ class PathGuardTests(unittest.TestCase):
         )
         return result.returncode, result.stderr
 
+    # --- default roots ---------------------------------------------------
+
+    def run_default(self, path, **extra):
+        env = {k: v for k, v in os.environ.items()
+               if not k.startswith("PATH_GUARD_") and k != "CLAUDE_PROJECT_DIR"}
+        return subprocess.run([sys.executable, str(HOOK)], input=json.dumps({"tool_input": {"file_path": str(path)}}),
+                              capture_output=True, text=True, timeout=30, env={**env, **extra}).returncode
+
+    def test_project_dir_variable_sets_the_root(self):
+        root = str(self.project_root)
+        self.assertEqual(self.run_default(self.project_root / "a.py", CLAUDE_PROJECT_DIR=root), ALLOWED)
+        self.assertEqual(self.run_default(HOOK, CLAUDE_PROJECT_DIR=root), BLOCKED)
+
+    def test_without_variables_the_root_is_the_project_of_the_hook(self):
+        self.assertEqual(self.run_default(HOOK), ALLOWED)
+        self.assertEqual(self.run_default(self.project_root / "a.py"), BLOCKED)
+
+    def test_default_memory_folder_matches_the_audit(self):
+        root = self.project_root.resolve()
+        memory = audit.default_memory_dir(root)
+        self.assertEqual(self.run_default(memory / "MEMORY.md", CLAUDE_PROJECT_DIR=str(root)), ALLOWED)
+        self.assertEqual(self.run_default(memory.parent / "x.jsonl", CLAUDE_PROJECT_DIR=str(root)), BLOCKED)
+
     # --- allowed ---------------------------------------------------------
 
     def test_path_inside_the_project_is_allowed(self):
@@ -77,6 +100,7 @@ class PathGuardTests(unittest.TestCase):
         code, _ = self.run_hook({"file_path": r"\\?\C:\outside-area\x.txt"})
         self.assertEqual(code, BLOCKED)
 
+    @unittest.skipUnless(os.name == "nt", "a device prefix only works on a Windows path")
     def test_device_prefix_inside_the_project_is_allowed(self):
         code, _ = self.run_hook({"file_path": "\\\\?\\" + str(self.project_root / "app.py")})
         self.assertEqual(code, ALLOWED)
