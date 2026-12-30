@@ -43,12 +43,15 @@ GLOB_TOOLS = ("Glob",)
 # A literal drive-letter or UNC path. The lookbehind keeps it from matching
 # inside a longer token: without it, HKCU:\Software matches on "U:\Software".
 #
+# `(?<!\(\?)` skips an inline regex flag group: its flag letter and colon,
+# before an escape such as a word boundary, look like a drive.
+#
 # A UNC path needs a host of 2+ name characters and a separator, so regex
 # escapes in inline scripts (a doubled backslash before "(", "d+", "[") are not
 # read as paths. An optional Win32 device prefix (\\?\ or \\.\) is matched here
 # and stripped in is_allowed().
 LITERAL_ABS = re.compile(
-    r"(?<![A-Za-z0-9_])(?:\\\\[?.]\\|[A-Za-z]:[\\/]|\\\\[A-Za-z0-9._$-]{2,}[\\/])"
+    r"(?<![A-Za-z0-9_])(?<!\(\?)(?:\\\\[?.]\\|[A-Za-z]:[\\/]|\\\\[A-Za-z0-9._$-]{2,}[\\/])"
     r"[^\s\"'<>|;,)]+"
 )
 # A home shortcut or an environment variable. It expands somewhere this guard

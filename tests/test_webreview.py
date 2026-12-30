@@ -7,8 +7,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from contextlib import redirect_stdout
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from agent_runtime import registry
@@ -163,6 +165,53 @@ class CrossCheckTests(unittest.TestCase):
         code, out = run_cli(["check", str(run), str(run / "bad.json")])
         self.assertEqual(code, 2)
         self.assertIn("ERROR=", out)
+
+
+class WidePage(BaseHTTPRequestHandler):
+    """A 900 px box, with a viewport meta at /meta and without one elsewhere."""
+
+    def do_GET(self):
+        meta = '<meta name="viewport" content="width=device-width">' if self.path == "/meta" else ""
+        body = f'<html><head>{meta}</head><body style="margin:0"><div style="width:900px">wide</div></body></html>'.encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+@unittest.skipUnless(shutil.which("node"), "node is not installed")
+class ScanWidthTests(unittest.TestCase):
+    """A page wider than the phone is captured whole, and its overflow is reported."""
+
+    def scan(self, page):
+        server = HTTPServer(("127.0.0.1", 0), WidePage)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        out = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, out, True)
+        result = subprocess.run(["node", str(ROOT / "scripts" / "webreview_scan.mjs"), f"http://127.0.0.1:{server.server_port}{page}",
+                                 "--out", str(out), "--viewports", "mobile"], capture_output=True, text=True, timeout=90)
+        if result.returncode == 6 or "Executable doesn't exist" in result.stdout + result.stderr:
+            self.skipTest("Playwright or its browser is not installed")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        kinds = {e["kind"]: e for e in json.loads((out / "scan.json").read_text(encoding="utf-8"))["evidence"]}
+        shot_width = int.from_bytes((out / "shots" / "mobile-1.png").read_bytes()[16:20], "big")
+        return kinds, shot_width
+
+    def test_overflow_on_a_phone_is_reported(self):
+        kinds, shot_width = self.scan("/meta")
+        self.assertEqual(kinds["horizontal_overflow"]["viewport_width"], 390)
+        self.assertEqual(shot_width, 900)
+
+    def test_page_without_a_viewport_meta_is_captured_whole(self):
+        kinds, shot_width = self.scan("/")
+        self.assertNotIn("horizontal_overflow", kinds)
+        self.assertEqual(shot_width, 980)
 
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")

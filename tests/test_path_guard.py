@@ -165,6 +165,12 @@ class PathGuardTests(unittest.TestCase):
         code, _ = self.run_hook({"command": r"python -c \"re.compile('\\(ab\\d+')\""})
         self.assertEqual(code, ALLOWED)
 
+    def test_regex_flag_group_in_a_command_is_not_a_drive_path(self):
+        code, stderr = self.run_hook({"command": r"python -c \"re.compile('(?i:\bword)')\""})
+        self.assertEqual(code, ALLOWED, stderr)
+        code, _ = self.run_hook({"command": r"type (C:\Windows\win.ini)"})
+        self.assertEqual(code, BLOCKED)
+
     def test_command_with_only_relative_paths_is_allowed(self):
         code, _ = self.run_hook({"command": "python -m agent_runtime audit"})
         self.assertEqual(code, ALLOWED)

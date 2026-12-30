@@ -363,8 +363,9 @@ function collectFacts(limit) {
   }
 
   const doc = document.documentElement;
-  push("layout", { page_height: doc.scrollHeight, page_width: doc.scrollWidth, viewport_width: innerWidth });
-  if (doc.scrollWidth > innerWidth + 1) push("horizontal_overflow", { page_width: doc.scrollWidth, viewport_width: innerWidth });
+  push("layout", { page_height: doc.scrollHeight, page_width: doc.scrollWidth, viewport_width: doc.clientWidth });
+  // Not innerWidth: a mobile browser grows it to fit an overflowing page, which hides the overflow.
+  if (doc.scrollWidth > doc.clientWidth + 1) push("horizontal_overflow", { page_width: doc.scrollWidth, viewport_width: doc.clientWidth });
 
   if (matchMedia("(pointer: coarse)").matches || innerWidth < 800) {
     controls.filter((c) => {
@@ -517,10 +518,12 @@ export async function scan(rawUrl, { out, viewports = ["desktop", "tablet", "mob
 
       const height = Math.min(await page.evaluate(() => document.documentElement.scrollHeight), MAX_HEIGHT);
       if (height === MAX_HEIGHT) add({ kind: "capture_limit", viewport: name, captured_px: MAX_HEIGHT });
+      // A page without a viewport meta, or one that overflows, is wider than the device: keep all of it.
+      const width = Math.min(Math.max(vp.width, await page.evaluate(() => document.documentElement.scrollWidth)), SLICE);
       for (let y = 0, index = 1; y < height; y += SLICE, index += 1) {
         const file = `shots/${name}-${index}.png`;
         const h = Math.min(SLICE, height - y);
-        await page.screenshot({ path: path.join(out, file), fullPage: true, clip: { x: 0, y, width: vp.width, height: h } });
+        await page.screenshot({ path: path.join(out, file), fullPage: true, clip: { x: 0, y, width, height: h } });
         shots.push({ id: `S-${name}-${index}`, viewport: name, file, y_from: y, y_to: y + h });
       }
       if (name === viewports[0]) fs.writeFileSync(path.join(out, "page.html"), await page.content(), "utf8");
