@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent Office Monitor</title>
+<style>
+/* Layout: night building on the left, run panel and sessions list on the right; stacks on phones. */
+:root{
+  --bg:#ffffff; --fg:#0b0f19; --muted:#475569; --panel:#eef2f8; --line:#0b0f19;
+  --accent:#1d4ed8; --ok:#15803d; --warn:#b45309; --bad:#b91c1c;
+  --font:"Noto Sans Thai","Leelawadee UI","Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0b0f19; --fg:#f8fafc; --muted:#a8b4c7; --panel:#151b2b; --line:#f8fafc;
+  --accent:#60a5fa; --ok:#4ade80; --warn:#fbbf24; --bad:#f87171; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0b0f19; --fg:#f8fafc; --muted:#a8b4c7; --panel:#151b2b; --line:#f8fafc;
+  --accent:#60a5fa; --ok:#4ade80; --warn:#fbbf24; --bad:#f87171; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);margin:0;line-height:1.5;padding-block:20px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;border-bottom:3px solid var(--line);padding-bottom:12px;margin-bottom:16px}
+h1{font-size:1.5rem;font-weight:800;margin:0;text-wrap:balance}
+.sub{color:var(--muted);font-size:.85rem;margin:2px 0 0}
+.sub a{color:var(--accent);font-weight:600}
+button{font:inherit;color:var(--fg);background:var(--bg);border:2px solid var(--line);border-radius:0;padding:6px 12px;cursor:pointer;min-height:36px}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.tools{display:flex;gap:8px;align-items:center}
+main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start}
+@media (max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
+.scene{border:3px solid var(--line);background:#050a18;overflow-x:auto;overflow-y:hidden}
+canvas{display:block;margin:0 auto;image-rendering:pixelated;image-rendering:crisp-edges;cursor:pointer}
+canvas{image-rendering:pixelated}
+.floors{display:flex;flex-direction:column;gap:6px;margin:8px 0 0;padding:0;list-style:none}
+.floors button{width:100%;text-align:left;background:var(--panel);overflow-wrap:anywhere}
+.floors button[aria-pressed="true"],.row[aria-pressed="true"],.agent[aria-pressed="true"]{outline:3px solid var(--accent);outline-offset:0}
+.box{border:2px solid var(--line);background:var(--panel);padding:10px 12px;margin-top:10px;overflow-wrap:anywhere}
+.box h2,.box h3{font-size:1rem;margin:0 0 4px}
+.box h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-top:12px}
+.box p{margin:0;font-size:.85rem}
+.box ul{margin:0;padding:0;list-style:none;font-size:.85rem}
+.muted{color:var(--muted)}
+.t-done{color:var(--ok)} .t-running{color:var(--accent);font-weight:800} .t-failed{color:var(--bad);font-weight:800}
+.t-pending,.t-skipped,.t-waiting{color:var(--muted)}
+.meter{height:10px;border:2px solid var(--line);margin:4px 0}
+.meter i{display:block;height:100%;background:var(--ok)}
+.meter.warn i{background:var(--warn)} .meter.bad i{background:var(--bad)}
+.agents{display:flex;flex-wrap:wrap;gap:6px}
+.agent{font-size:.8rem;padding:4px 8px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--muted);margin-right:6px}
+.dot.on{background:var(--ok)}
+.counts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.count{border:2px solid var(--line);padding:4px 8px;flex:1 1 90px;background:var(--panel)}
+.count b{display:block;font-size:1.3rem;line-height:1.1;font-variant-numeric:tabular-nums}
+.count span{font-size:.75rem;color:var(--muted)}
+h2.sec{font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:20px 0 8px}
+.list{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.item{display:flex;gap:8px;align-items:stretch}
+.row{flex:1;min-width:0;text-align:left;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;padding:8px 10px;background:var(--panel)}
+.num{grid-row:span 2;font-weight:800;font-variant-numeric:tabular-nums;align-self:center}
+.title{font-weight:600;overflow-wrap:anywhere}
+.meta{font-size:.78rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.badge{display:inline-flex;align-items:center;gap:6px;font-weight:800;color:var(--fg)}
+.badge i{width:12px;height:12px;display:inline-block;border:2px solid var(--line)}
+.s-working i{background:var(--accent)} .s-waiting i{background:var(--warn)} .s-done i{background:var(--ok)}
+.s-blocked i{background:var(--bad)} .s-failed i{background:var(--bad);transform:rotate(45deg)} .s-mark i{background:var(--fg)}
+.act{flex:none}
+a.act{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border:2px solid var(--line);color:var(--fg);text-decoration:none}
+.sechead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#refreshMsg:empty{display:none}
+.act[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.out{width:100%;min-height:96px;font:inherit;font-size:.8rem;background:var(--panel);color:var(--fg);border:2px solid var(--line);padding:6px;margin-top:8px}
+.nowTop{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.fresh{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:.85rem}
+.liveline{display:flex;gap:8px;align-items:center;font-size:.9rem}
+.liveline i{width:12px;height:12px;border-radius:50%;background:var(--muted);flex:none}
+.liveline i.on{background:var(--ok);animation:beat 1.6s infinite}
+@keyframes beat{50%{opacity:.35}}
+.now h3{font-size:.95rem;margin:14px 0 2px;display:flex;gap:8px;align-items:center}
+.now h3 i{width:12px;height:12px;border:2px solid var(--line);flex:none}
+.g-run i{background:var(--ok)} .g-wait i{background:var(--warn)} .g-end i{background:#38bdf8} .g-bad i{background:var(--bad)}
+.now .name{flex:1 1 200px;min-width:0;font-weight:800}
+.now .what{flex:2 1 220px;min-width:0}
+.now .when{flex:0 0 auto;font-size:.85rem}
+.chat{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:2px solid var(--line);background:var(--bg);color:var(--fg);font-weight:600;text-decoration:none}
+.chat:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.now .act{min-height:44px}
+.now details{margin-top:14px} summary{cursor:pointer;font-weight:700;padding:8px 0;min-height:44px}
+main{display:block}.lead{margin:0 0 8px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0;font-size:.9rem}
+.legend span{display:inline-flex;gap:6px;align-items:center}.legend i{width:12px;height:12px;border:2px solid var(--line)}
+.fold{border-top:2px solid var(--line)}
+.fold h3{font-size:.9rem;margin:10px 0 4px}
+.agent{min-height:44px}
+.card{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));width:min(400px,calc(100vw - 32px));max-height:70vh;overflow:auto;z-index:5;
+  background:var(--bg);border:3px solid var(--line);box-shadow:6px 6px 0 rgba(0,0,0,.35);padding:14px 16px;overflow-wrap:anywhere}
+.card h2{font-size:1.15rem;margin:0;padding-right:52px}
+.card .x{position:absolute;top:8px;right:8px;width:44px;height:44px;padding:0;font-size:1.1rem}
+.card p{margin:6px 0 0}
+.card .job{border:2px solid var(--line);background:var(--panel);padding:10px 12px;margin-top:10px}
+.card .job b{display:block}
+.card .chat{margin-top:8px}
+.now{border:3px solid var(--line);background:var(--panel);padding:10px 12px;margin-bottom:16px}
+.now h2{font-size:1.05rem;font-weight:800;margin:0 0 6px}
+.now ul,.legend{list-style:none;margin:0;padding:0}
+.now li{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;padding:6px 0;border-top:1px solid var(--muted);overflow-wrap:anywhere}
+.now li>:first-child{font-weight:800}
+.now a{color:var(--fg);text-decoration-color:var(--accent);text-underline-offset:3px}
+.now a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.now .who{color:var(--ok);font-weight:600}
+.now p{margin:6px 0 0;font-size:.85rem}
+.now .wait{color:var(--warn);font-weight:600}
+.note{font-size:.8rem;color:var(--muted);margin-top:12px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<header>
+  <div>
+    <h1 data-i="title">Agent Office Monitor</h1>
+    <p class="sub" id="status" role="status" aria-live="polite"></p>
+  </div>
+  <div class="tools">
+    <button id="lang" type="button" aria-label="Switch language">EN</button>
+    <button id="theme" type="button" aria-label="Switch theme">◐</button>
+  </div>
+</header>
+
+<section class="now" id="now" aria-labelledby="nowHead">
+  <div class="nowTop"><h2 id="nowHead" data-i="sessHead"></h2>
+    <div class="fresh"><span class="muted" id="snap"></span></div></div>
+  <p class="liveline"><i id="liveDot"></i><span id="liveText"></span></p>
+  <p class="muted" data-i="refreshHow"></p>
+  <div id="groups"></div>
+  <details id="doneBox"><summary id="doneHead"></summary>
+    <ul id="doneList"></ul>
+  </details>
+</section>
+
+<main>
+  <p class="muted lead" data-i="sceneHow"></p>
+  <div class="scene" id="scene"><canvas id="c" role="img" aria-label="Night office building with one room per agent cluster"></canvas></div>
+  <p class="legend" id="legend"></p>
+  <details class="fold"><summary data-i="allAgents"></summary><div id="agentBox"></div></details>
+  <details class="fold"><summary data-i="runHead"></summary><ul class="floors" id="floors"></ul><div class="box" id="panel"></div><p class="sub" id="runline"></p></details>
+</main>
+<aside class="card" id="card" role="dialog" aria-labelledby="cardName" hidden></aside>
+
+<script>
+/* The rooms and agents, written by office.py from .claude/agents/ */
+var ROSTER = __ROSTER__;
+/* No session is stored in the page. The local server (office.py) sends the events that the hook office_event.py
+   wrote on this computer, and the /auto-process runs. The page only reads; it writes just the list of removed sessions. */
+var SNAP = "", stateAt = "", SESSIONS = [], SUBAGENTS = 0, SELF_ID = "";
+var L = {
+  en:{title:"Agent Office Monitor", listHead:"Sessions", working:"Working", waiting:"Waiting", done:"Done", blocked:"Blocked", failed:"Failed",
+      running:"Running", skipped:"Skipped", pending:"Pending", updated:"Updated", snap:"Snapshot", sub:"Sub-agents running", noData:"no session data",
+      pick:"Select a row to see details.", pickBot:"Click a robot or an agent button to read its full note.",
+      unnamed:"Session",
+      live:"", rtOn:"Connected in real time", rtOff:"Not connected. Trying again…", rtLast:"last event", secAgo:"{n} s ago", evWork:"started working", evDone:"ended its turn", evWait:"waits for you", evFail:"stopped with an error", evCall:"called", evEnd:"finished", evNone:"no events in the last day",
+      noLive:"Not live: the office server is not running. Start it with my-project/agent-office-monitor/start.bat and open http://127.0.0.1:8010",
+      justNow:"just now", minAgo:"{n} min ago", stale:"Old data, not live",
+      idle:"idle", noRuns:"no runs", idleN:"Idle: {n} agents", otherN:"+{n} other",
+      stage:"Current stage", calls:"Calls used / declared", stages:"Stages", agents:"Agents", reqs:"Requirements",
+      deferred:"Deferred", unverified:"Unverified", unresolved:"Unresolved", none:"None", liveDot:"live", offDot:"not live", last:"Last update",
+      cluster:"Room", role:"Role", noNote:"No note.", overBudget:"over budget", near:"near the limit",
+      hint:{working:"Typing at the desk.", waiting:"Hand raised: reply needed.", done:"Answered or finished its last task.", blocked:"Blocked.", failed:"Failed."}, self:"This session",
+      sessHead:"Your sessions", gRun:"Working now", gWait:"Waiting for your answer", gEnd:"Turn ended, may need you", gBad:"Has a problem", gOld:"Not sure (old data)", gDone:"Finished", nobody:"Nobody is working now.",
+      chat:"Open chat", self1:"works by itself", uses:"uses", updatedAt:"List updated", refreshHow:"Shows the Claude Code sessions of this project on this computer. It uses no tokens. A closed session stays in the list until you press Remove or a day passes.", hide:"Remove", hideHow:"Remove from this page only; the chat is not deleted", unhide:"Show removed ({n})",
+      sceneHow:"Each robot is one agent. Click a robot to see what it does. On a phone, swipe the picture sideways.", allAgents:"All agents (names and duties)", runHead:"/auto-process runs", lgRun:"working", lgWait:"waiting for you", lgDone:"finished in the last 10 minutes", lgIdle:"free",
+      stRun:"Working now", stWait:"Waiting for your answer", stDone:"Just finished", stIdle:"Free, no work now", stBad:"Has a problem", room:"Room", duty:"Duty", task:"Task", noTask:"No task name was recorded.", from:"From session", since:"since", lastWork:"Last work",
+      chatHow:"The full conversation is in Claude Code; this page does not store it.", mainRoom:"Main (the Claude you talk to)", agentsNow:"Agents it uses now", closeCard:"Close",
+      nowHead:"Working now", nowNone:"Nobody is working now.", nowSelf:"working without an agent", nowWait:"Waiting for you", alone:"Works alone", withAgents:"Uses {n} agents", ended:"Turn ended, may need you", unsure:"Not sure", lateAt:"while this page was closed"},
+  th:{title:"มอนิเตอร์ออฟฟิศเอเจนต์", listHead:"เซสชัน", working:"กำลังทำงาน", waiting:"รอ", done:"เสร็จแล้ว", blocked:"ติดขัด", failed:"ล้มเหลว",
+      running:"กำลังรัน", skipped:"ข้าม", pending:"รอคิว", updated:"อัปเดต", snap:"ข้อมูล ณ", sub:"sub-agent ที่รันอยู่", noData:"ยังไม่มีข้อมูลเซสชัน",
+      pick:"เลือกแถวในรายการเพื่อดูรายละเอียด", pickBot:"คลิกหุ่นยนต์หรือปุ่มเอเจนต์เพื่ออ่านข้อความเต็ม",
+      unnamed:"เซสชัน",
+      live:"", rtOn:"เชื่อมต่อแบบเรียลไทม์", rtOff:"ยังไม่ได้เชื่อมต่อ กำลังลองใหม่…", rtLast:"เหตุการณ์ล่าสุด", secAgo:"{n} วินาทีที่แล้ว", evWork:"เริ่มทำงาน", evDone:"จบรอบ", evWait:"รอคุณตอบ", evFail:"หยุดเพราะมีข้อผิดพลาด", evCall:"เรียก", evEnd:"ทำเสร็จ", evNone:"ไม่มีเหตุการณ์ใน 1 วันที่ผ่านมา",
+      noLive:"ยังไม่ live: เซิร์ฟเวอร์ออฟฟิศไม่ได้ทำงาน เปิด my-project/agent-office-monitor/start.bat แล้วเข้า http://127.0.0.1:8010",
+      justNow:"เมื่อสักครู่", minAgo:"{n} นาทีที่แล้ว", stale:"ข้อมูลเก่า ไม่ใช่ live",
+      idle:"ว่าง", noRuns:"ไม่มีงาน", idleN:"ว่าง: {n} เอเจนต์", otherN:"+{n} อื่นๆ",
+      stage:"ขั้นตอนปัจจุบัน", calls:"จำนวนเรียกที่ใช้ / ที่แจ้งไว้", stages:"ขั้นตอน", agents:"เอเจนต์", reqs:"ความต้องการ",
+      deferred:"เลื่อนออกไป", unverified:"ยังไม่ยืนยัน", unresolved:"ยังแก้ไม่ได้", none:"ไม่มี", liveDot:"live", offDot:"ไม่ live", last:"อัปเดตล่าสุด",
+      cluster:"ห้อง", role:"บทบาท", noNote:"ไม่มีข้อความ", overBudget:"เกินงบ", near:"ใกล้ถึงเพดาน",
+      hint:{working:"นั่งพิมพ์งานที่โต๊ะ", waiting:"ยกมือ: รอคำตอบจากคุณ", done:"ตอบแล้วหรือทำงานล่าสุดเสร็จแล้ว", blocked:"ติดขัด", failed:"ล้มเหลว"}, self:"เซสชันนี้",
+      sessHead:"เซสชันของคุณ", gRun:"กำลังทำงาน", gWait:"รอคุณตอบ", gEnd:"จบรอบแล้ว อาจรอคุณตอบ", gBad:"มีปัญหา", gOld:"ไม่แน่ใจ (ข้อมูลเก่า)", gDone:"จบแล้ว", nobody:"ตอนนี้ไม่มีใครทำงาน",
+      chat:"เปิดแชต", self1:"ทำงานเอง", uses:"ใช้", updatedAt:"อัปเดตรายการเมื่อ", refreshHow:"แสดงเซสชัน Claude Code ของโปรเจกต์นี้ในเครื่องนี้ ไม่ใช้ token เซสชันที่ปิดแล้วจะอยู่ในรายการจนกด \"เอาออก\" หรือครบ 1 วัน", hide:"เอาออก", hideHow:"เอาออกจากหน้านี้เท่านั้น ไม่ได้ลบแชต", unhide:"แสดงที่เอาออกกลับมา ({n})",
+      sceneHow:"หุ่นหนึ่งตัวคือเอเจนต์หนึ่งตัว คลิกที่หุ่นเพื่อดูว่ากำลังทำอะไร บนมือถือเลื่อนภาพซ้ายขวาได้", allAgents:"รายชื่อเอเจนต์ทั้งหมดและหน้าที่", runHead:"งาน /auto-process", lgRun:"กำลังทำงาน", lgWait:"รอคุณตอบ", lgDone:"เพิ่งเสร็จใน 10 นาที", lgIdle:"ว่าง",
+      stRun:"กำลังทำงาน", stWait:"รอคุณตอบ", stDone:"เพิ่งทำเสร็จ", stIdle:"ว่าง ไม่มีงานตอนนี้", stBad:"มีปัญหา", room:"ห้อง", duty:"หน้าที่", task:"งาน", noTask:"ไม่มีชื่องานบันทึกไว้", from:"จากเซสชัน", since:"ตั้งแต่", lastWork:"งานล่าสุด",
+      chatHow:"อ่านบทสนทนาเต็มได้ใน Claude Code หน้านี้ไม่เก็บบทสนทนา", mainRoom:"Main (Claude ที่คุณคุยด้วย)", agentsNow:"เอเจนต์ที่ใช้อยู่", closeCard:"ปิด",
+      nowHead:"ใครทำงานอยู่ตอนนี้", nowNone:"ตอนนี้ไม่มีใครทำงาน", nowSelf:"ทำงานเอง ไม่ได้ใช้เอเจนต์", nowWait:"รอคุณตอบ", alone:"ทำงานเอง", withAgents:"ใช้ {n} เอเจนต์", ended:"จบรอบแล้ว อาจรอคุณตอบ", unsure:"ไม่แน่ใจ", lateAt:"ตอนที่ปิดหน้านี้อยู่"}
+};
+var lang = "th", sel = -1, reduce = false;
+var sessLive = false, runsLive = false;
+var RUNS = [], ALLRUNS = [], selSlug = "", selAgent = "";  /* RUNS: picker (3 newest); ALLRUNS: agent states */
+try{ lang = localStorage.getItem("ao-lang") === "en" ? "en" : "th"; }catch(e){}
+var motionQuery = null;
+try{ motionQuery = matchMedia("(prefers-reduced-motion: reduce)"); reduce = motionQuery.matches; }catch(e){}
+function $(id){ return document.getElementById(id); }
+function el(tag, cls, text){ var n = document.createElement(tag); if(cls) n.className = cls; if(text !== undefined) n.textContent = text; return n; }
+function fmt(v){ var ms = toMs(v); if(!ms) return "-"; try{ return new Date(ms).toLocaleString(lang==="th"?"th-TH":"en-GB",{dateStyle:"medium",timeStyle:"short"}); }catch(e){ return "-"; } }
+/* Re-render a region without losing keyboard focus. */
+function keepFocus(fn){
+  var a = document.activeElement, k = a && a.getAttribute && a.getAttribute("data-fk");
+  fn();
+  if(k){ var list = document.querySelectorAll("[data-fk]"); for(var i=0;i<list.length;i++) if(list[i].getAttribute("data-fk")===k){ list[i].focus({preventScroll:true}); break; } }
+}
+
+/* ---- Roster: the real agents and their rooms ---- */
+/* The Main room is not in the roster: its robots are the sessions themselves. */
+ROSTER.clusters.unshift({id:"main", name:"Main", kind:"content", floor:1});
+var BYNAME = Object.create(null), CLUSTER = Object.create(null), LEVELS = [];
+ROSTER.agents.forEach(function(a){ BYNAME[a.name] = a; });
+ROSTER.clusters.forEach(function(c){ CLUSTER[c.id] = c; if(LEVELS.indexOf(c.floor)<0) LEVELS.push(c.floor); });
+LEVELS.sort(function(a,b){ return a-b; });
+var NF = Math.max(1, LEVELS.length);
+function nameRole(name, main){
+  if(main) return "lead";
+  if(/Review|Verifier|Reader/.test(name)) return "reviewer";
+  if(/Coder|Writer|Fixer|Searcher|Scanner|Checker/.test(name)) return "coder";
+  if(/Design/.test(name)) return "design";
+  if(/Audit/.test(name)) return "auditor";
+  return "other";
+}
+function shortName(name){
+  /* Short tags stay unique: leads keep their cluster word, readers keep "Doc:" or "Web:". */
+  var inner = /\(([^)]*)\)/.exec(name);
+  if(inner) return (/^Thai-Doc/.test(name) ? "Doc: " : /^Web/.test(name) ? "Web: " : "") + inner[1];
+  if(/ Lead$/.test(name)) return name;
+  return name.replace(/^Web App /, "").replace(/ Automation Coder$/, "") || name;
+}
+var FRESH = 24*3600*1000;  /* runs with no update for a day no longer light robots */
+var DONE_MAX = 10*60*1000;  /* a robot stays lit this long after its work is done */
+function doneLong(a, r){ return a.state === "done" && Date.now()-(a.updated || r.updated) > DONE_MAX; }
+function findRun(name){  /* ALLRUNS is newest first; work that runs now wins over newer finished work */
+  var first = null;
+  for(var i=0;i<ALLRUNS.length && Date.now()-ALLRUNS[i].updated<FRESH;i++) for(var j=0;j<ALLRUNS[i].agents.length;j++) if(ALLRUNS[i].agents[j].name===name){
+    var hit = {run:ALLRUNS[i], a:ALLRUNS[i].agents[j]};
+    if(hit.a.state === "running") return hit;
+    first = first || hit;
+  }
+  return first && !doneLong(first.a, first.run) ? first : null;
+}
+/* One agent as shown: roster facts plus the state from a run entry (idle without one). */
+function view(name, entry, slug){
+  var ra = BYNAME[name], c = ra && CLUSTER[ra.cluster];
+  return {name:name, cluster:c ? c.name : (entry ? entry.cluster : "-"), role:(entry && entry.role) || nameRole(name, !!(ra && ra.main)),
+    state:entry ? entry.state : "idle", note:entry ? entry.note : "", tasks:entry ? entry.tasks : [], updated:entry ? entry.updated : 0, run:slug || ""};
+}
+function rosterView(name){ var hit = findRun(name); return view(name, hit && hit.a, hit ? hit.run.slug : ""); }
+
+/* ---- Validation of run documents ---- */
+var STAGE_IDS = ["gate","design","confirm","history","skills","plan","build","checks","cross-audit","fix","report"];
+function str(v, max){ return typeof v === "string" ? v.slice(0, max) : (typeof v === "number" && isFinite(v) ? String(v) : ""); }
+function num(v){ return typeof v === "number" && isFinite(v) && v > 0 ? Math.min(Math.round(v), 1e6) : 0; }
+function arr(v, max){ return Array.isArray(v) ? v.slice(0, max) : []; }
+function toMs(v){
+  if(!v) return 0;
+  if(typeof v === "number") return isFinite(v) ? (v > 0 && v < 1e11 ? v*1000 : v) : 0;  /* seconds or ms */
+  if(typeof v === "string"){ var p = Date.parse(v); return isNaN(p) ? 0 : p; }
+  if(typeof v.toMillis === "function") return v.toMillis();
+  return typeof v.seconds === "number" ? v.seconds*1000 : 0;
+}
+function norm(v, def){
+  var s = str(v, 20).toLowerCase();
+  var map = {running:"running",working:"running",waiting:"waiting",pending:"pending",done:"done",pass:"done",met:"done",failed:"failed",fail:"failed",blocked:"failed",skipped:"skipped"};
+  return Object.prototype.hasOwnProperty.call(map, s) ? map[s] : def;
+}
+function roleOf(v){
+  var s = str(v, 30).toLowerCase();
+  if(s.indexOf("lead")>=0) return "lead";
+  if(s.indexOf("design")>=0) return "design";
+  if(s.indexOf("cod")>=0) return "coder";
+  if(s.indexOf("review")>=0) return "reviewer";
+  if(s.indexOf("audit")>=0) return "auditor";
+  return "other";
+}
+function textList(v){ return arr(v, 30).map(function(x){ return str(x && typeof x === "object" ? x.text : x, 200); }).filter(Boolean); }
+function cleanRun(id, d){
+  if(!d || typeof d !== "object") return null;
+  var seen = Object.create(null), agents = [];
+  arr(d.agents, 60).forEach(function(a){
+    if(!a || typeof a !== "object") return;
+    var name = str(a.name, 60); if(!name) return;
+    var st = norm(a.state, "waiting"); if(st === "pending") st = "waiting";
+    var o = {name:name, cluster:str(a.cluster, 30) || "other", role:str(a.role, 30) ? roleOf(a.role) : "", at:str(a.at, 30), state:st, note:str(a.note, 400), tasks:textList(a.tasks), updated:toMs(a.updated)};
+    if(seen[name] !== undefined) agents[seen[name]] = o; else { seen[name] = agents.length; agents.push(o); }
+  });
+  var stages = arr(d.stages, 20).filter(function(s){ return s && typeof s === "object" && str(s.id, 30); }).map(function(s){
+    var st = norm(s.state, "pending"); if(st === "waiting") st = "pending";
+    return {id:str(s.id, 30), state:st, note:str(s.note, 200)};
+  });
+  stages.sort(function(a,b){ var i = STAGE_IDS.indexOf(a.id), j = STAGE_IDS.indexOf(b.id); return (i<0?99:i) - (j<0?99:j); });
+  var reqs = arr(d.requirements, 40).filter(function(r){ return r && typeof r === "object"; }).map(function(r){
+    var st = norm(r.state, "pending"); if(st === "waiting") st = "pending";
+    return {id:str(r.id, 12), text:str(r.text, 200), state:st};
+  });
+  var slug = str(id || d.slug, 60) || "run";
+  return {slug:slug, title:str(d.title, 80) || slug, started:toMs(d.started_at), updated:toMs(d.updated_at), current:str(d.current, 30), note:str(d.note, 300),
+    used:num(d.calls_used), declared:num(d.calls_declared), stages:stages, agents:agents,
+    deferred:textList(d.deferred), unverified:textList(d.unverified), unresolved:textList(d.unresolved), reqs:reqs};
+}
+function isDone(r){
+  var all = r.stages.length > 0 && r.stages.every(function(s){ return s.state==="done" || s.state==="skipped"; });
+  return all || (r.current === "" && r.stages.some(function(s){ return s.id==="report" && s.state==="done"; }));
+}
+function pct(r){ return r.declared ? Math.round(r.used*100/r.declared) : 0; }
+var firstBuild = true, sized = false, wasDone = Object.create(null), celebrated = Object.create(null);
+function setRuns(list){
+  ALLRUNS = list.filter(Boolean).sort(function(a,b){ return b.updated - a.updated; }).slice(0, 50);
+  RUNS = ALLRUNS.slice(0, 3);
+  ALLRUNS.forEach(function(r){  /* confetti only on a live change from not done to done */
+    var done = isDone(r);
+    if(done && wasDone[r.slug] === false) celebrated[r.slug] = performance.now();
+    if(!done) delete celebrated[r.slug];
+    wasDone[r.slug] = done;
+  });
+  if(!RUNS.some(function(r){ return r.slug === selSlug; })){ if(selSlug) selAgent = ""; selSlug = RUNS.length ? RUNS[0].slug : ""; }
+  rebuild(firstBuild); if(RUNS.length || runsLive) firstBuild = false; renderRuns();  /* first data: robots start at their desks */
+}
+
+/* ---- Pixel scene ---- */
+var cv = $("c"), g = cv.getContext("2d");
+var SKY = 24, FH = 95, H = SKY + FH*NF + 10, W = 388, K = 1, MINROOM = 44;
+var O = "#0b1020", METAL = ["#e2e8f0","#cbd5e1","#94a3b8","#64748b","#475569"];
+var SHIRT = {lead:["#fde68a","#f59e0b","#b45309"], design:["#93c5fd","#3b82f6","#1d4ed8"], coder:["#86efac","#22c55e","#15803d"],
+  reviewer:["#d8b4fe","#a855f7","#7e22ce"], auditor:["#fca5a5","#ef4444","#b91c1c"], other:["#cbd5e1","#94a3b8","#64748b"]};
+var KIND = {design:["#60a5fa","#2b3a5c"], web:["#4ade80","#23433f"], automation:["#22d3ee","#1f3a4a"], game:["#fbbf24","#46382a"], audit:["#f87171","#47293a"],
+  content:["#a78bfa","#372f55"], security:["#fb923c","#3f2f33"], data:["#2dd4bf","#213f47"], review:["#f472b6","#43294a"], other:["#cbd5e1","#323b4e"]};
+var BOOKS = ["#dc2626","#2563eb","#16a34a","#f59e0b","#7c3aed","#0891b2"];
+var scene = [], pos = Object.create(null), prevState = Object.create(null), walkingIn = Object.create(null);
+function R(c,x,y,w,h){ g.fillStyle = c; g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h)); }
+function font(size){ g.font = "600 "+size+"px 'Noto Sans Thai','Leelawadee UI',system-ui,sans-serif"; }
+function fit(s, max){ if(g.measureText(s).width <= max) return s; while(s.length>1 && g.measureText(s+"…").width > max) s = s.slice(0,-1); return s+"…"; }
+function txt(s,x,y,c,size,max){ font(size||6); g.fillStyle = c; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(max ? fit(s,max) : s, x, y); }
+
+/* Room widths follow agent counts, never below MINROOM. */
+function widths(counts, total){
+  var n = counts.length, fixed = [], changed = true, rest = total, sum = 0;
+  if(n*MINROOM >= total) return counts.map(function(){ return total/n; });
+  while(changed){
+    changed = false; rest = total; sum = 0;
+    counts.forEach(function(c,i){ if(fixed[i]) rest -= MINROOM; else sum += c; });
+    for(var i=0;i<n;i++) if(!fixed[i] && (!sum || rest*counts[i]/sum < MINROOM)){ fixed[i] = true; changed = true; }
+  }
+  return counts.map(function(c,i){ return fixed[i] ? MINROOM : rest*c/sum; });
+}
+/* Build rooms and robot targets for each floor. Runs on data change and resize. */
+function rebuild(teleport){
+  scene = [];
+  for(var f=0;f<NF;f++){
+    var clusters = ROSTER.clusters.filter(function(c){ return c.floor===LEVELS[f]; });
+    var members = clusters.map(function(c){ return c.id==="main" ? mainBots() : ROSTER.agents.filter(function(a){ return a.cluster===c.id; }); });
+    var ws = widths(members.map(function(m,i){ return clusters[i].id==="main" ? Math.max(4,m.length) : m.length; }), W-8), edge = 4, rooms = [], bots = [];
+    clusters.forEach(function(c,i){
+      var x = Math.round(edge); edge += ws[i];
+      var room = {jobs:roomJobs(c.id), label:c.name, kind:KIND[c.kind] ? c.kind : "other", x:x, w:Math.round(edge)-x, fail:false};
+      var m = members[i], sw = room.w / Math.max(m.length,1), two = sw < 20;
+      m.forEach(function(ra,j){
+        var a = ra.a || rosterView(ra.name), row = two ? j%2 : 1;
+        if(a.state==="failed") room.fail = true;
+        if(!ra.a && jobsOf(ra.name).length) room.talk = true;  /* balloons need the space under the whiteboard */
+        bots.push({from:room.x+2, key:ra.name, a:a, kind:room.kind, tx:Math.round(room.x+sw*(j+.5))-8, slot:Math.floor(two ? sw*2 : sw), row:row, jobs:ra.jobs || jobsOf(ra.name), label:ra.label || shortName(ra.name), session:ra.id || "", dy:row ? 0 : -10, hi:!two && j%2===1});
+      });
+      rooms.push(room);
+    });
+    bots.sort(function(a,b){ return a.row-b.row; });
+    bots.forEach(function(b){
+      var k = b.key;
+      if(!teleport && !reduce && prevState[k]==="idle" && b.a.state!=="idle"){ pos[k] = b.from; walkingIn[k] = 1; }
+      if(teleport || reduce) delete walkingIn[k];
+      if(!walkingIn[k]) pos[k] = b.tx;
+      prevState[k] = b.a.state;
+    });
+    scene.push({rooms:rooms, bots:bots});
+  }
+  if(reduce || document.hidden) draw(0);
+}
+
+function drawSky(t){
+  R("#050a18",0,0,W,H); R("#0a1330",0,0,W,SKY+40); R("#0f1c40",0,SKY+120,W,H);
+  for(var i=0;i<46;i++){ var on = reduce || (Math.floor(t/700)+i)%7; R(on?(i%4?"#64748b":"#f8fafc"):"#1e293b",(i*53+7)%W,(i*29)%(SKY-6),1,1); }
+  R("#fef3c7",W-34,4,8,10); R("#fef3c7",W-35,6,10,6); R("#0a1330",W-31,3,7,8);
+  R(O,0,SKY-6,W,6); R("#64748b",1,SKY-5,W-2,3); R("#94a3b8",1,SKY-5,W-2,1);
+  R(O,30,SKY-16,2,11); R(reduce||Math.floor(t/900)%2?"#f87171":"#7f1d1d",29,SKY-18,4,3);
+  R(O,70,SKY-13,22,8); R("#475569",71,SKY-12,20,6);
+  R("#334155",0,SKY+FH*NF,W,10); R("#1e293b",0,SKY+FH*NF+4,W,6);
+}
+function roofWarning(x){
+  for(var i=0;i<6;i++){ R(O,x+5-i,SKY-18+i*2,2+i*2,2); R("#facc15",x+6-i,SKY-17+i*2,i*2,2); }
+  R(O,x+5,SKY-14,2,4); R(O,x+5,SKY-9,2,2);
+}
+function planks(x,y,w){
+  R("#8b5e34",x,y+56,w,35);
+  for(var j=0;j<9;j++){
+    R("#a16207",x,y+56+j*4,w,1); R("#6b4423",x,y+59+j*4,w,1);
+    for(var i=(j%2)*9+3;i<w;i+=18) R("#6b4423",x+i,y+56+j*4,1,3);
+  }
+  R("rgba(0,0,0,.3)",x,y+56,w,3);
+}
+function cityWindow(x,y){
+  R(O,x,y,24,21); R("#0b1324",x+1,y+1,22,19);
+  for(var i=0;i<6;i++) R("#f8fafc",x+2+(i*11)%19,y+2+(i*5)%6,1,1);
+  [[2,10,5,10],[7,7,4,13],[11,11,5,9],[16,5,4,15],[20,9,3,11]].forEach(function(b){
+    R("#334155",x+b[0],y+b[1],b[2],b[3]);
+    for(var yy=b[1]+2;yy<b[1]+b[3]-1;yy+=3) for(var xx=b[0]+1;xx<b[0]+b[2]-1;xx+=2) if((xx+yy)%5) R("#fde68a",x+xx,y+yy,1,1);
+  });
+  R("#475569",x+12,y+1,1,19); R("#475569",x+1,y+10,22,1); R("rgba(255,255,255,.09)",x+3,y+2,4,17); R("#94a3b8",x-1,y+21,26,2);
+}
+function clock(x,y){ R(O,x+1,y,7,9); R(O,x,y+1,9,7); R("#f8fafc",x+1,y+1,7,7); R(O,x+4,y+2,1,3); R(O,x+4,y+4,3,1); }
+function shelf(x,y){
+  R(O,x,y,14,30); R("#78350f",x+1,y+1,12,28);
+  [9,18,27].forEach(function(s,r){ R("#5b2a0c",x+1,y+s,12,2); for(var i=0;i<4;i++) R(BOOKS[(i+r*2)%6],x+2+i*3,y+s-7+(i+r)%2,2,7-(i+r)%2); });
+}
+function lamp(x,y){
+  R("rgba(253,230,138,.10)",x-3,y+5,15,25); R("rgba(253,230,138,.08)",x-5,y+18,19,12);
+  R(O,x,y,9,5); R("#fde68a",x+1,y+1,7,3); R("#fffbeb",x+2,y+1,3,1); R(O,x+4,y+5,1,24); R(O,x+2,y+29,5,2);
+}
+function plant(x,y){
+  R("#9a3412",x+2,y+9,8,7); R("#c2410c",x+3,y+10,2,5); R(O,x+2,y+16,8,1); R("#7c2d12",x+1,y+9,10,2);
+  [[5,0,3,8],[1,3,4,5],[7,2,4,5],[2,6,3,4],[7,6,3,4]].forEach(function(p,i){ R(i%2?"#15803d":"#16a34a",x+p[0],y+p[1],p[2],p[3]); R("#4ade80",x+p[0],y+p[1],1,p[3]-2); });
+}
+function cabinet(x,y,lock){
+  R(O,x,y+4,14,26); R("#64748b",x+1,y+5,12,24); R("#94a3b8",x+1,y+5,12,1);
+  [13,21].forEach(function(s){ R(O,x+1,y+s,12,1); });
+  [9,17,25].forEach(function(s){ R("#e2e8f0",x+5,y+s,4,1); });
+  if(lock){ R("#facc15",x+5,y+15,5,4); R("#facc15",x+6,y+13,1,2); R("#facc15",x+8,y+13,1,2); R(O,x+7,y+16,1,2); }
+}
+function rack(x,y,t){
+  R(O,x,y,14,30); R("#1f2937",x+1,y+1,12,28);
+  for(var i=0;i<6;i++){
+    R("#374151",x+2,y+3+i*4,10,3);
+    var on = reduce || (Math.floor(t/260)+i*3)%4;
+    R(on?"#4ade80":"#14532d",x+3,y+4+i*4,1,1); R((!reduce&&(Math.floor(t/410)+i)%2)?"#fbbf24":"#22d3ee",x+5,y+4+i*4,1,1); R("#64748b",x+8,y+4+i*4,3,1);
+  }
+}
+function board(x,y){ R(O,x,y,24,19); R("#f8fafc",x+1,y+1,22,16); R("#e2e8f0",x+1,y+16,22,1); R("#475569",x+3,y+17,18,1); }
+function prop(kind,x,y,t){
+  var i;
+  if(kind==="design"){ board(x,y); [["#fde047",3,3],["#f9a8d4",10,3],["#93c5fd",17,4],["#86efac",6,10],["#fde047",14,10]].forEach(function(n){ R(n[0],x+n[1],y+n[2],4,4); R(O,x+n[1]+1,y+n[2]+2,2,1); }); }
+  else if(kind==="web"){
+    for(i=0;i<2;i++){ var mx = x+i*13; R(O,mx,y+2,12,13); R("#020617",mx+1,y+3,10,11);
+      for(var j=0;j<4;j++) R(["#4ade80","#60a5fa","#f472b6","#fde047"][(i+j)%4],mx+2+j%2,y+4+j*3-1,3+((reduce?0:Math.floor(t/400))+i+j*2)%5,1);
+      R(O,mx+5,y+15,2,3); R("#475569",mx+3,y+18,6,1); }
+  }
+  else if(kind==="audit"){ board(x,y); for(i=0;i<4;i++){ R(i===2?"#dc2626":"#16a34a",x+3,y+3+i*3,2,2); R("#94a3b8",x+7,y+4+i*3,8+(i*3)%7,1); } }
+  else if(kind==="data"){ board(x,y); [5,9,7,12].forEach(function(h,n){ R(BOOKS[n+1],x+3+n*5,y+15-h,3,h); }); R(O,x+2,y+15,20,1); }
+  else if(kind==="review"){ R(O,x+3,y,18,20); R("#fce7f3",x+4,y+1,16,18); R("#be185d",x+7,y+4,7,2); R("#be185d",x+7,y+11,7,2); R("#be185d",x+6,y+5,2,7); R("#be185d",x+13,y+5,2,7); R("#bae6fd",x+8,y+6,5,5); R("#be185d",x+14,y+13,2,2); R("#be185d",x+16,y+15,2,2); }
+  else if(kind==="security"){ R(O,x+3,y,18,20); R("#1e3a8a",x+4,y+1,16,18); R("#fbbf24",x+7,y+3,10,8); R("#fbbf24",x+8,y+11,8,2); R("#fbbf24",x+10,y+13,4,2); R("#1e3a8a",x+11,y+5,2,5); R("#1e3a8a",x+11,y+11,2,1); R("#f8fafc",x+7,y+17,10,1); }
+  else if(kind==="content"){ R(O,x,y+12,24,3); R("#c08a55",x+1,y+12,22,2); for(i=0;i<3;i++){ for(var k=0;k<3+i;k++){ R(k%2?"#f8fafc":"#e2e8f0",x+2+i*8,y+10-k*2,6,2); } R("#94a3b8",x+3+i*8,y+10,4,1); } }
+  else if(kind==="game"){ R(O,x+1,y+4,22,13); R("#475569",x+2,y+5,20,11); R("#1e293b",x+4,y+9,6,2); R("#1e293b",x+6,y+7,2,6); R("#f87171",x+17,y+7,2,2); R("#4ade80",x+15,y+10,2,2); R("#60a5fa",x+19,y+10,2,2); R("#cbd5e1",x+11,y+12,2,1); R(O,x+11,y,2,4); }
+  else { board(x,y); for(i=0;i<4;i++){ R(BOOKS[i+1],x+3,y+3+i*3,2,2); R("#94a3b8",x+7,y+4+i*3,7+(i*5)%9,1); } }
+}
+function sign(label,color,x,y,w){
+  font(6);
+  var s = fit(label.toUpperCase(), w-10), sw = Math.min(w-4, Math.ceil(g.measureText(s).width)+8), sx = Math.round(x+(w-sw)/2);
+  R(O,sx,y+2,sw,10); R(color,sx+1,y+3,sw-2,8); txt(s,sx+sw/2,y+7.5,O,6);
+}
+/* One robot per session: what works or waits first, then the latest. */
+var MAIN_MAX = 6;
+function mainBots(){
+  var T = L[lang], rank = {running:0, waiting:1, failed:2, done:3, idle:4};
+  return SESSIONS.map(function(x){
+    var old = Date.now()-toMs(x.u) > DONE_MAX, st = x.unsure ? "idle" : x.s === "working" ? "running" : x.s === "waiting" ? "waiting" : x.s === "done" ? (old ? "idle" : "done") : "failed", n = 0;
+    if(st === "running") ALLRUNS.forEach(function(r){ if(r.slug === "live-"+(x.hook || x.id)) r.agents.forEach(function(a){ if(a.state === "running") n += +(/^×(\d+)$/.exec(a.note) || [0,1])[1]; }); });
+    return {name:"main:"+x.id, label:x.t, id:x.id, at:toMs(x.u), a:{name:x.t, state:st, role:"lead", note:"", tasks:[], updated:toMs(x.u), run:""},
+      jobs:st === "running" ? [n ? T.withAgents.replace("{n}",n) : T.alone] : st === "waiting" ? [T.nowWait] : []};
+  }).sort(function(p,q){ return rank[p.a.state]-rank[q.a.state] || q.at-p.at; }).slice(0,MAIN_MAX);
+}
+/* What one agent works on now, over all sessions: task names from the hooks, else the note of an /auto-process run. */
+function jobsOf(name){
+  var jobs = [];
+  ALLRUNS.forEach(function(r){
+    if(Date.now()-r.updated >= RUN_MAX) return;
+    r.agents.forEach(function(a){ if(a.name === name && a.state === "running") jobs = jobs.concat(a.tasks.length ? a.tasks : a.note && !/^×\d+$/.test(a.note) ? [a.note] : []); });
+  });
+  return jobs;
+}
+/* What a room is working on: running agents grouped by the session or run that started them. */
+function roomJobs(id){
+  var jobs = [];
+  ALLRUNS.forEach(function(r){
+    if(Date.now()-r.updated >= RUN_MAX) return;  /* a run left open by a closed session is not work */
+    var names = r.agents.filter(function(a){ return a.state==="running" && BYNAME[a.name] && BYNAME[a.name].cluster===id; }).map(function(a){ return shortName(a.name)+(/^×\d+$/.test(a.note) ? " "+a.note : ""); });
+    if(names.length) jobs.push({title:r.title, names:names});
+  });
+  return jobs;
+}
+function wrap(s, max, lines){
+  var out = [];
+  while(s && out.length < lines){
+    if(out.length === lines-1 || g.measureText(s).width <= max){ out.push(fit(s,max)); break; }
+    var n = s.length; while(n > 1 && g.measureText(s.slice(0,n)).width > max) n--;
+    var sp = s.lastIndexOf(" ",n); if(sp > n/2) n = sp;
+    while(n > 1 && /[\u0e31\u0e33-\u0e3a\u0e47-\u0e4e]/.test(s.charAt(n))) n--;  /* keep Thai marks with their letter */
+    out.push(s.slice(0,n).trim()); s = s.slice(n).trim();
+  }
+  return out;
+}
+/* A name on at most two lines, broken between words. */
+function nameLines(s,max){
+  if(g.measureText(s).width <= max) return [s];
+  var words = s.match(/[^ \-\/]+[ \-\/]*/g) || [s], one = words.shift();
+  while(words.length && g.measureText((one+words[0]).trim()).width <= max) one += words.shift();
+  return words.length ? [fit(one.trim(),max), fit(words.join(""),max)] : wrap(s,max,2);
+}
+function whiteboard(room,y){
+  var jobs = room.jobs, x = room.x+3, w = Math.min(room.w-7,150), h = room.talk ? 19 : 28, top = y+13, most = room.talk ? 2 : 3;
+  x = Math.round(room.x+(room.w-w)/2)-1;
+  R(O,x,top,w,h); R("#94a3b8",x+1,top+1,w-2,h-2); R("#f8fafc",x+2,top+2,w-4,h-5); R("#dc2626",x+w-14,top+h-3,4,1); R("#2563eb",x+w-9,top+h-3,4,1);
+  font(6);
+  var lines = [];
+  if(jobs.length === 1){
+    var title = nameLines(jobs[0].title,w-8);
+    title.forEach(function(s){ lines.push([s,"#111827"]); });
+    if(!room.talk) lines.push([fit("▶ "+jobs[0].names.join(", "),w-8),"#15803d"]);
+  } else {
+    jobs.slice(0,jobs.length>most ? most-1 : most).forEach(function(j){ lines.push([fit("• "+j.title,w-8),"#111827"]); });
+    if(jobs.length > most) lines.push(["+"+(jobs.length-most+1),"#15803d"]);
+  }
+  var step = 7.4, y0 = top+2+(h-5)/2-(lines.length-1)*step/2;
+  lines.forEach(function(l,i){ txt(l[0],x+w/2,y0+i*step+.4,l[1],6); });
+}
+function drawRoom(room,y,t){
+  var x = room.x, w = room.w, k = KIND[room.kind], rx = x+w-17;
+  g.save(); g.beginPath(); g.rect(x,y,w,91); g.clip();  /* narrow rooms must not spill decor */
+  R(k[1],x,y,w,56); for(var i=6;i<w;i+=8) R("rgba(255,255,255,.035)",x+i,y,2,54);
+  R("rgba(0,0,0,.35)",x,y,w,2); R("#cbd5e1",x,y+54,w,2);
+  planks(x,y,w);
+  R("#7f1d1d",x+8,y+70,w-16,9); R("#991b1b",x+9,y+71,w-18,7);
+  for(i=11;i<w-13;i+=5){ R("#fbbf24",x+i,y+72,2,1); R("#fbbf24",x+i,y+76,2,1); }
+  cityWindow(x+3,y+14);
+  if(w>=58) prop(room.kind,x+30,y+15,t);
+  if(w>=66) clock(x+w-12,y+13);
+  if(w>=120){ cityWindow(x+w-50,y+14); R(k[0],x+60,y+16,12,15); R("rgba(0,0,0,.35)",x+62,y+19,8,9); }
+  lamp(x+4,y+32);
+  if(w>=74){
+    if(room.kind==="automation") rack(rx,y+32,t);
+    else if(room.kind==="audit") cabinet(rx,y+33,false);
+    else if(room.kind==="security") cabinet(rx,y+33,true);
+    else shelf(rx,y+33);
+  }
+  plant(x+w-13,y+65);
+  R(O,x+w-1,y,1,91); R("#64748b",x+w-2,y,1,91);
+  if(room.jobs.length) whiteboard(room,y);
+  g.restore();
+  sign(room.label,k[0],x,y,w);
+}
+/* Box-head robot, 16x20, light and shadow. Idle robots are dimmed with a gray antenna. */
+function robot(x,y,role,state,leg,crown,t){
+  var s = SHIRT[role] || SHIRT.other, M = METAL;
+  var light = {running:"#4ade80",waiting:"#fde047",done:"#38bdf8",failed:"#f87171",skipped:"#64748b",idle:"#64748b"}[state];
+  if(state==="running" && !reduce && Math.floor(t/350)%2) light = "#166534";
+  else if(state==="running" || state==="failed") R(state==="failed"?"rgba(248,113,113,.3)":"rgba(74,222,128,.3)",x+5,y-2,6,5);
+  R(O,x+7,y,2,3); R(light,x+7,y-1,2,2);
+  R(O,x+2,y+3,12,9); R(M[1],x+3,y+4,10,7); R(M[0],x+3,y+4,10,1); R(M[0],x+3,y+4,1,6); R(M[3],x+3,y+10,10,1); R(M[2],x+12,y+5,1,5);
+  R("#0f172a",x+4,y+6,8,3); R("#22d3ee",x+5,y+7,2,1); R("#22d3ee",x+9,y+7,2,1); R("#a5f3fc",x+5,y+6,1,1); R("#a5f3fc",x+9,y+6,1,1);
+  R(O,x+1,y+6,1,3); R(O,x+14,y+6,1,3); R(O,x+6,y+12,4,1);
+  R(O,x+3,y+13,10,6); R(s[1],x+4,y+13,8,5); R(s[0],x+4,y+13,8,1); R(s[2],x+4,y+17,8,1); R(s[2],x+11,y+14,1,3); R("#fde047",x+7,y+15,2,1);
+  R(O,x+1,y+13,2,4); R(M[2],x+1,y+14,1,2); R(O,x+13,y+13,2,4); R(M[2],x+14,y+14,1,2);
+  var l = leg===1 ? -1 : 0, r = leg===2 ? -1 : 0;
+  R(O,x+4,y+18+l,3,2); R(O,x+9,y+18+r,3,2); R(M[3],x+5,y+18+l,1,1); R(M[3],x+10,y+18+r,1,1);
+  if(crown){ R("#facc15",x+3,y+2,10,1); [3,5,10,12].forEach(function(i){ R("#facc15",x+i,y+1,1,1); }); R("#fde68a",x+3,y,1,1); R("#fde68a",x+12,y,1,1); }
+  if(state==="idle"){ var dim = "rgba(2,6,23,.55)"; R(dim,x+2,y+3,12,9); R(dim,x+1,y+12,14,6); R(dim,x+4,y+18,8,2); }
+}
+function desk(b,y,state,seated,t){
+  var w = Math.min(26, Math.max(10, b.slot-2)), x = b.tx+8-Math.round(w/2);
+  y += b.dy;
+  if(b.kind==="counter"){ R(O,x-1,y+66,w+2,13); R("#b45309",x,y+67,w,11); R("#fbbf24",x,y+67,w,2); R("#92400e",x+3,y+71,w-6,5); }
+  else { R(O,x,y+66,w,5); R("#c08a55",x+1,y+66,w-2,4); R("#d6a26d",x+1,y+66,w-2,1); R("#8b5e34",x+1,y+69,w-2,1); R(O,x+2,y+71,2,7); R(O,x+w-4,y+71,2,7); }
+  R(O,b.tx+3,y+61,10,6); R("#475569",b.tx+4,y+62,8,4); R(state==="running"&&seated?"#22d3ee":"#94a3b8",b.tx+7,y+63,2,2);
+  if(w>=22){ R("#f8fafc",x+w-4,y+63,3,3); R(O,x+w-1,y+64,1,1); R("#f8fafc",x+1,y+65,4,1); R("#cbd5e1",x+2,y+64,4,1); }
+  if(state==="running" && seated){
+    var f = reduce ? 0 : Math.floor(t/160)%2;
+    R(METAL[1],b.tx+1,y+65-f,2,2); R(METAL[1],b.tx+13,y+64+f,2,2);
+  }
+}
+/* Drawn facing left; `right` mirrors it, so it turns around at each wall. */
+function cat(x,y,asleep,leg,right){
+  if(right){ g.save(); g.translate(2*x+13,0); g.scale(-1,1); cat(x,y,asleep,leg); g.restore(); return; }
+  if(asleep){ R(O,x,y+3,12,6); R("#cbd5e1",x+1,y+4,10,4); R("#e2e8f0",x+1,y+4,10,1); R(O,x+1,y+2,1,1); R(O,x+4,y+2,1,1); R(O,x+2,y+6,2,1); return; }
+  R(O,x,y+2,12,6); R("#cbd5e1",x+1,y+3,10,4); R("#e2e8f0",x+1,y+3,10,1); R(O,x,y,4,4); R("#cbd5e1",x+1,y+1,2,3); R("#22d3ee",x+1,y+2,1,1);
+  R(O,x,y-1,1,1); R(O,x+3,y-1,1,1); R(O,x+12,y+1,1,4); R(O,x+2+leg,y+8,2,1); R(O,x+8-leg,y+8,2,1);
+}
+/* Balloons over working agents: two lines (one in a back row). Balloons that would overlap take turns, and so do several jobs of one agent. */
+var TURN = 4000;
+function balloons(bots,y,t){
+  var list = [];
+  font(6);
+  bots.forEach(function(b){
+    if((b.a.state !== "running" && !b.session) || !b.jobs.length || walkingIn[b.key]) return;
+    var n = b.jobs.length, rows = b.dy ? 1 : 2, all = b.jobs.map(function(s,i){ return wrap(n < 2 ? s : reduce ? s+" +"+(n-1) : (i+1)+"/"+n+" "+s, 84, rows); });
+    var w = 0; all.forEach(function(ls){ ls.forEach(function(s){ w = Math.max(w, Math.ceil(g.measureText(s).width)+6); }); });
+    list.push({b:b, all:all, w:w, x:Math.max(5, Math.min(W-5-w, Math.round(b.tx+8-w/2)))});
+  });
+  list.sort(function(p,q){ return p.x-q.x; });
+  var groups = [], end = -1;
+  list.forEach(function(p){ if(p.x > end+1) groups.push([]); groups[groups.length-1].push(p); end = Math.max(end, p.x+p.w); });
+  groups.forEach(function(gr){
+    var turn = reduce ? 0 : Math.floor(t/TURN), on = turn%gr.length;
+    gr.forEach(function(p,i){ if(i !== on) balloon(p.b.tx+2, y+p.b.dy+43, 12, ["…"], p.b); });
+    var p = gr[on], ls = p.all[reduce ? 0 : Math.floor(turn/gr.length)%p.all.length];
+    /* Slide the open balloon so that it does not cover the "…" of the next robot. */
+    var x = p.x, right = gr[on+1], left = gr[on-1], fit1 = right ? Math.min(x, right.b.tx-p.w) : x;
+    if(fit1 >= 5) x = fit1;
+    if(left && (!right || fit1 < 5)){ var fit2 = Math.max(x, left.b.tx+16); if(fit2 <= p.b.tx+4 && fit2+p.w <= W-5) x = fit2; }
+    balloon(x, y+p.b.dy+48-ls.length*7, p.w, ls, p.b);
+  });
+}
+function balloon(x,y,w,lines,b){
+  var h = lines.length*7+1, tail = b.tx+7;
+  R(O,x,y-1,w,h+2); R(O,x-1,y,w+2,h); R("#f8fafc",x,y,w,h);
+  R(O,tail-1,y+h,4,2); R("#f8fafc",tail,y+h,2,1);
+  lines.forEach(function(s,i){ txt(s,x+w/2,y+4.3+i*7,"#111827",6); });
+}
+var lastT = 0;
+function draw(t){
+  var dt = lastT ? Math.min(.1,(t-lastT)/1000) : 0; lastT = t;
+  g.setTransform(K,0,0,K,0,0); g.imageSmoothingEnabled = false;
+  drawSky(t);
+  var run = selectedRun(), names = Object.create(null);
+  if(run) run.agents.forEach(function(a){ names[a.name] = 1; });
+  var start = run ? celebrated[run.slug] : undefined, age = start===undefined || reduce ? 1e9 : Math.max(0,t-start);
+  for(var f=0;f<NF;f++) drawFloor(f, SKY+f*FH, t, dt, names, age);
+  if(run && run.declared>0 && pct(run)>=80) roofWarning(110);
+}
+function drawFloor(f,y,t,dt,names,age){
+  var fl = scene[f];
+  R(O,0,y,W,FH); R("#475569",0,y,4,FH); R("#475569",W-4,y,4,FH); R("#64748b",0,y+91,W,3); R("#334155",0,y+94,W,1);
+  if(!fl || !fl.rooms.length){
+    R("#111a2e",4,y,W-8,56); planks(4,y,W-8); cityWindow(20,y+14); cityWindow(W-48,y+14); plant(8,y+52);
+    cat(Math.round(W/2),y+69,true,0);
+    return;
+  }
+  fl.rooms.forEach(function(room){ drawRoom(room,y,t); });
+  R(O,0,y+43,5,48); R("#b45309",1,y+44,3,47); R("#fde047",2,y+63,1,2);  /* left door */
+  var walking = [], seated = Object.create(null), joined = false;
+  fl.bots.forEach(function(b){
+    var x = pos[b.key], d = b.tx-x;
+    if(Math.abs(d) > .5 && !reduce){ pos[b.key] = x + Math.sign(d)*Math.min(Math.abs(d),60*dt); walking.push(b); }
+    else { pos[b.key] = b.tx; delete walkingIn[b.key]; seated[b.key] = 1; }
+    if(names[b.key]) joined = true;
+  });
+  function paint(b,isWalking){
+    var x = Math.round(pos[b.key]);
+    var hop = age<2000 && !isWalking && names[b.key] ? -Math.round(Math.abs(Math.sin(age/130+b.tx))*5) : 0;
+    robot(x, y+(isWalking?56:52+b.dy)+hop, b.a.role, b.a.state, isWalking ? 1+Math.floor(t/170)%2 : 0, b.a.role==="lead", t);
+  }
+  [0,1].forEach(function(row){  /* back row first */
+    var line = fl.bots.filter(function(b){ return b.row===row; });
+    line.forEach(function(b){ if(seated[b.key]) paint(b,false); });
+    line.forEach(function(b){ desk(b,y,b.a.state,!!seated[b.key],t); });
+  });
+  walking.forEach(function(b){ paint(b,true); });
+  var range = Math.max(1,W-32), phase = (reduce ? 0.3 : (t/26000 + f*.37)) % 2, p = phase<1 ? phase : 2-phase;
+  var sitting = !reduce && Math.floor(t/5000+f)%4===0;
+  cat(Math.round(8+p*range), y+73, false, reduce||sitting ? 0 : Math.floor(t/220)%2, phase < 1);
+  /* Names last, on two lines, so that neither the cat nor a desk covers them. */
+  fl.bots.forEach(function(b){
+    var cx = Math.round(b.tx)+8, max = Math.max(10,b.slot-1);  /* the name stays at the desk while the robot walks in */
+    font(6);
+    nameLines(b.label,max).forEach(function(s,i){
+      var lw = Math.ceil(g.measureText(s).width)+2, ly = y+b.dy+77+i*7;
+      R("rgba(2,6,23,.82)",cx-lw/2,ly,lw,7); txt(s,cx,ly+3.7,selAgent===b.key?"#fde047":(b.a.state==="idle"?"#cbd5e1":"#f8fafc"),6);
+    });
+  });
+  balloons(fl.bots,y,t);
+  fl.rooms.forEach(function(room){ if(room.fail) alarm(room.x,room.w,y,t); });
+  if(joined && age<2500){
+    for(var c=0;c<80;c++){
+      var cx = 8+(c*67)%(W-16) + Math.sin(age/200+c)*3, cy = y+14+((c*13)%20)+age*(20+(c%7)*5)/1000 - Math.max(0,30-age/10);
+      if(cy>y && cy<y+82) R(["#f87171","#fde047","#4ade80","#60a5fa","#f472b6"][c%5],cx,cy,c%2?1:2,c%2?2:1);
+    }
+  }
+}
+function alarm(x,w,y,t){
+  var p = reduce ? .6 : (Math.sin(t/220)+1)/2;
+  R("rgba(239,68,68,"+(0.1+p*0.22).toFixed(2)+")",x,y,w,91);
+  R(O,x+w-11,y+2,9,8); R(p>.5?"#ef4444":"#7f1d1d",x+w-10,y+3,7,6); R("#fecaca",x+w-9,y+4,2,2);
+}
+/* Integer scale in device pixels; the logical width grows to fill the space. */
+function resize(){
+  var avail = $("scene").clientWidth, dpr = window.devicePixelRatio || 1; if(!avail) return;
+  var dev = Math.floor(avail*dpr);
+  K = Math.max(1, Math.min(Math.floor(dev/330), Math.max(2,Math.round(2.1*dpr))));
+  W = Math.max(240, Math.floor(dev/K));
+  var least = Math.ceil(1.7*dpr);
+  if(K < least){ K = least; W = Math.max(540, Math.floor(dev/K)); }
+  cv.width = W*K; cv.height = H*K;
+  var cssW = W*K/dpr;
+  cv.style.width = cssW+"px"; cv.style.height = (cssW*H/W)+"px";
+  rebuild(!sized); sized = true; draw(performance.now());
+}
+cv.addEventListener("click", function(e){
+  var r = cv.getBoundingClientRect(), x = (e.clientX-r.left)*W/r.width, y = (e.clientY-r.top)*H/r.height;
+  var f = Math.floor((y-SKY)/FH), fl = y>=SKY && f<NF ? scene[f] : null;
+  if(!fl) return;
+  var fy = y-SKY-f*FH, hit = null;
+  fl.bots.forEach(function(b){ var bx = pos[b.key], top = 52+b.dy; if(x>=bx-2 && x<bx+18 && fy>=top-2 && fy<top+32) hit = b; });
+  if(hit) openCard(hit.key); else if(!$("card").hidden) closeCard();
+});
+
+/* ---- Run panel ---- */
+var runBtns = [];
+(function(){
+  for(var n=0;n<3;n++){
+    var li = el("li"), b = el("button"); b.type = "button";
+    (function(i){ b.onclick = function(){ if(RUNS[i]){ selSlug = RUNS[i].slug; selAgent = ""; renderRuns(); } }; })(n);
+    li.appendChild(b); $("floors").appendChild(li); runBtns.push(b);
+  }
+})();
+function selectedRun(){ for(var i=0;i<ALLRUNS.length;i++) if(ALLRUNS[i].slug===selSlug) return ALLRUNS[i]; return null; }
+var MARK = {done:"✓", running:"▶", failed:"✕", pending:"·", skipped:"–", waiting:"…"};
+function section(p,title,items){
+  p.appendChild(el("h3","",title));
+  var ul = el("ul");
+  if(!items.length) ul.appendChild(el("li","muted",L[lang].none));
+  items.forEach(function(s){ ul.appendChild(el("li","","• "+s)); });
+  p.appendChild(ul);
+}
+function liveLine(p, updated){
+  var T = L[lang], line = el("p","muted");
+  line.appendChild(el("span","dot"+(runsLive?" on":"")));
+  line.appendChild(document.createTextNode((runsLive?T.liveDot:T.offDot)+(updated?" · "+T.last+" "+fmt(updated):"")));
+  line.style.marginTop = "12px"; p.appendChild(line);
+}
+function renderPanel(p, r){
+  var T = L[lang];
+  if(!r){ p.appendChild(el("p","muted",T.noRuns)); liveLine(p,0); return; }
+  p.appendChild(el("h2","",r.title));
+  p.appendChild(el("p","",T.stage+": "+(isDone(r)?T.done:(r.current||"-"))));
+  if(r.note) p.appendChild(el("p","muted",r.note));
+  var n = pct(r), bad = n>100, warn = n>=80;
+  p.appendChild(el("h3","",T.calls));
+  p.appendChild(el("p",bad?"t-failed":"",r.used+" / "+(r.declared||"-")+(r.declared?" ("+n+"%)":"")+(bad?" · "+T.overBudget:(warn?" · ⚠ "+T.near:""))));
+  var m = el("div","meter"+(bad?" bad":(warn?" warn":""))), fill = el("i");
+  m.setAttribute("role","progressbar"); m.setAttribute("aria-label",T.calls); m.setAttribute("aria-valuemin","0"); m.setAttribute("aria-valuemax","100"); m.setAttribute("aria-valuenow",String(Math.min(100,n)));
+  fill.style.width = Math.min(100,n)+"%"; m.appendChild(fill); p.appendChild(m);
+  p.appendChild(el("h3","",T.stages));
+  var ul = el("ul");
+  r.stages.forEach(function(s){
+    var li = el("li","t-"+s.state, MARK[s.state]+" "+s.id+(s.note?" · "+s.note:""));
+    li.title = T[s.state]; ul.appendChild(li);
+  });
+  if(!r.stages.length) ul.appendChild(el("li","muted",T.none));
+  p.appendChild(ul);
+  if(r.reqs.length){
+    p.appendChild(el("h3","",T.reqs));
+    var rq = el("ul");
+    r.reqs.forEach(function(q){ var li = el("li","t-"+q.state, MARK[q.state]+" "+q.id+" "+q.text); li.title = T[q.state]; rq.appendChild(li); });
+    p.appendChild(rq);
+  }
+  section(p,T.deferred,r.deferred); section(p,T.unverified,r.unverified); section(p,T.unresolved,r.unresolved);
+  liveLine(p,r.updated);
+}
+function renderAgents(box){
+  ROSTER.clusters.forEach(function(c){
+    var m = ROSTER.agents.filter(function(a){ return a.cluster === c.id; }); if(!m.length) return;
+    box.append(el("h3","",c.name)); var w = el("div","agents");
+    m.forEach(function(a){
+      var st = rosterView(a.name).state, b = el("button","agent t-"+(st === "idle" ? "pending" : st),(st === "idle" ? "" : MARK[st]+" ")+a.name); b.type = "button"; b.setAttribute("data-fk","a"+a.name); b.title = a.about || "";
+      b.setAttribute("aria-label",a.name+", "+L[lang][st]); b.onclick = function(){ openCard(a.name); }; w.append(b);
+    });
+    box.append(w);
+  });
+}
+function renderRuns(){
+  keepFocus(function(){
+    var T = L[lang];
+    runBtns.forEach(function(b,i){
+      var r = RUNS[i];
+      b.parentNode.hidden = !r && i>0;
+      b.setAttribute("data-fk","run"+i);
+      b.textContent = r ? r.title+" · "+(isDone(r)?T.done:(r.current||"-")) : T.noRuns;
+      b.disabled = !r; b.setAttribute("aria-pressed", String(!!r && r.slug===selSlug));
+    });
+    var p = $("panel"), box = $("agentBox"), r = selectedRun();
+    p.textContent = ""; box.textContent = "";
+    renderPanel(p, r); renderAgents(box, r);
+  });
+  var r = selectedRun(), line = r ? r.title+": "+(isDone(r)?L[lang].done:(r.current||"-")) : "";
+  if($("runline").textContent !== line) $("runline").textContent = line;
+  if(reduce) draw(0);
+  renderNow();
+}
+
+/* ---- Hook events (collection live): one document per event, no clock in the hook ---- */
+/* Task names are free text: hide e-mail addresses and phone numbers before anything shows them. */
+function mask(s){ return s.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g,"[email]").replace(/(^|[^\w-])(?:\+66[ .-]?|0)\d(?:[ .-]?\d){7,8}(?!\w)/g,"$1[phone]"); }
+var DAY = 24*3600*1000, RUN_MAX = 2*3600*1000, ASK_MAX = 10*60*1000, LINKABLE = /^session_[A-Za-z0-9]+$/;
+var EVENTS = [], RUNDOCS = [], BASE = [], stamped = Object.create(null), seen = Object.create(null), store = null;
+/* An event written while no page was open (or the computer slept) gets a time too, but only as "not later than": `late`.
+   The page does not show it as the event time; the next list (Update list button) has the real time of the session. */
+var firstLive = true, beat = Date.now(), lateUntil = 0, lateSeen = Object.create(null);
+function heartbeat(){ var now = Date.now(); if(now-beat > 150000) lateUntil = now+60000; beat = now; }
+/* `now` is one time for the whole snapshot: events that arrive together have no known order. */
+function cleanEvent(id, d, now){
+  if(!d || typeof d !== "object" || typeof d.session !== "string" || !d.session) return null;
+  var at = typeof d.at === "number" && isFinite(d.at) ? d.at : 0;
+  if(!at && !seen[id]){ seen[id] = now; if(firstLive || now < lateUntil) lateSeen[id] = 1; }
+  var title = oneLine(str(d.title,200),120);
+  if(title.indexOf("${") >= 0) title = "";
+  return {id:id, kind:d.kind==="agent" || d.kind==="task" ? d.kind : "session", call:str(d.call,80), task:str(d.task,9).indexOf("${") >= 0 ? "" : mask(oneLine(str(d.task,200),120)), session:str(d.session,80), agent:oneLine(str(d.agent,60),60), agentId:str(d.agentId,60) || id,
+    turn:str(d.turn,60) || id, title:title, raw:str(d.state,12), at:at || seen[id], fresh:!at, late:d.late === true || !!lateSeen[id]};
+}
+/* The hook cannot write a time, so the page stamps each new event once and drops events older than a day. */
+function tidyEvents(){
+  if(!store) return;
+  EVENTS.forEach(function(e){
+    if(stamped[e.id]) return;
+    if(e.fresh){ stamped[e.id] = 1; store.doc("live/"+e.id).update(e.late ? {at:e.at, late:true} : {at:e.at}).catch(function(){ delete stamped[e.id]; }); }
+    else if(Date.now()-e.at > DAY){ stamped[e.id] = 1; store.doc("live/"+e.id).delete().catch(function(){ delete stamped[e.id]; }); }
+  });
+}
+/* Events can reach the page late and out of order, so a turn's state comes from which events exist, not from their order. */
+function turnState(t, agentAt){
+  if(t.failed) return "failed";
+  if(t.done) return "done";
+  if(Date.now()-Math.max(t.at, agentAt) > RUN_MAX) return "";   /* no end event: the session was closed or lost */
+  return t.waiting && Date.now()-t.waiting < ASK_MAX && agentAt <= t.waiting ? "waiting" : "working";
+}
+function liveSessions(){
+  var by = Object.create(null);
+  EVENTS.forEach(function(e){
+    if(Date.now()-e.at > DAY) return;
+    var s = by[e.session] || (by[e.session] = {id:e.session, title:"", titleAt:0, s:"", late:false, at:0, sAt:0, turns:Object.create(null), agentAt:0, agents:Object.create(null), tasks:Object.create(null)});
+    if(e.at > s.at || (e.at === s.at && e.late)) s.late = e.late;
+    s.at = Math.max(s.at, e.at);
+    if(e.kind === "task"){
+      var k = s.tasks[e.call] || (s.tasks[e.call] = {text:"", agent:"", at:0, id:"", agentId:""});
+      if(e.raw === "linked") k.agentId = e.agentId; else { k.text = e.task; k.agent = e.agent; k.at = e.at; k.id = e.id; }
+      return;
+    }
+    if(e.kind === "agent"){
+      var a = s.agents[e.agentId] || (s.agents[e.agentId] = {name:e.agent, start:0, stop:0});
+      if(e.raw === "running") a.start = e.at; else a.stop = e.at;
+      s.agentAt = Math.max(s.agentAt, e.at);
+      return;
+    }
+    if(e.title && e.at >= s.titleAt){ s.title = e.title; s.titleAt = e.at; }
+    if(!known(e.raw)) return;
+    var t = s.turns[e.turn] || (s.turns[e.turn] = {at:0});
+    t[e.raw] = e.at; t.at = Math.max(t.at, e.at);
+  });
+  return Object.keys(by).map(function(k){
+    var s = by[k];
+    Object.keys(s.turns).forEach(function(id){
+      var t = s.turns[id], st = turnState(t, s.agentAt), open = st === "working" || st === "waiting";
+      if(st && (t.at > s.sAt || (t.at === s.sAt && open))){ s.s = st; s.sAt = t.at; }
+    });
+    /* A turn can end while its background agents still work: the session is not done yet. */
+    s.busy = Object.keys(s.agents).filter(function(id){ return running(s.agents[id]); }).length;
+    if(s.busy && s.s !== "waiting"){ s.s = "working"; s.sAt = Math.max(s.sAt, s.agentAt); }
+    return s;
+  });
+}
+function running(a){ return !!a.start && !a.stop && Date.now()-a.start < RUN_MAX; }
+/* Open task names of one agent type in a session, never more than its running agents (a refused call leaves a task without an agent). */
+function openTasks(s, name){
+  var n = Object.keys(s.agents).filter(function(id){ return s.agents[id].name === name && running(s.agents[id]); }).length;
+  return Object.keys(s.tasks).map(function(c){ return s.tasks[c]; }).filter(function(k){ return k.text && k.agent === name && !(k.agentId && s.agents[k.agentId] && s.agents[k.agentId].stop); })
+    .sort(function(a,b){ return !!b.agentId-!!a.agentId || b.at-a.at; }).slice(0,n).sort(function(a,b){ return a.at-b.at; });
+}
+/* A task name is deleted from the database when its agent is done, or after 10 minutes without a running agent. */
+function tidyTasks(list){
+  if(!store) return;
+  list.forEach(function(s){
+    Object.keys(s.tasks).forEach(function(c){
+      var k = s.tasks[c], a = k.agentId && s.agents[k.agentId];
+      if(!k.id || stamped["del "+k.id]) return;
+      if(!(a && a.stop) && (Date.now()-k.at < 600000 || openTasks(s,k.agent).indexOf(k) >= 0)) return;
+      stamped["del "+k.id] = 1; store.doc("live/"+k.id).delete().catch(function(){ delete stamped["del "+k.id]; });
+    });
+  });
+}
+/* Sessions with agent events become runs, so their robots light up like any other run. */
+function liveRuns(list){
+  return list.map(function(s){
+    var names = Object.create(null), count = Object.create(null);
+    Object.keys(s.agents).forEach(function(k){ var a = s.agents[k]; if(running(a)) count[a.name] = (count[a.name] || 0)+1; });
+    Object.keys(s.agents).forEach(function(k){
+      var a = s.agents[k], on = running(a), at = Math.max(a.start, a.stop);
+      if(!a.name || (!a.stop && !on)) return;
+      var old = names[a.name];
+      if(!old || on || (old.state !== "running" && at > old.updated)) names[a.name] = {name:a.name, state:on ? "running" : "done", updated:at, note:count[a.name] > 1 ? "×"+count[a.name] : "", tasks:on ? openTasks(s,a.name).map(function(k){ return k.text; }) : []};
+    });
+    var agents = Object.keys(names).map(function(k){ return names[k]; });
+    if(!agents.length) return null;
+    return cleanRun("live-"+s.id, {title:s.title || L[lang].unnamed+" "+s.id.slice(0,8), updated_at:s.at, current:"live", stages:[], agents:agents});
+  });
+}
+/* Sessions the user removed from the page: id -> time, in the database so that it holds on every device. New activity brings a session back. */
+var HIDDEN = Object.create(null), hiddenN = 0;
+function isHidden(x, list){
+  var at = Math.max(HIDDEN[x.id] || 0, (x.hook && HIDDEN[x.hook]) || 0); if(!at) return false;
+  var s = list.filter(function(e){ return e.id === x.id || (x.hook && e.id === x.hook); })[0];
+  return !(s && s.at > at) && toMs(x.u) <= at;
+}
+function saveHidden(){
+  var ids = {}, keep = Date.now()-30*DAY; Object.keys(HIDDEN).forEach(function(k){ if(HIDDEN[k] > keep) ids[k] = HIDDEN[k]; });
+  if(store) store.doc("monitor/hidden").set({ids:ids}).catch(offline);
+  applyLive();
+}
+function hideSession(x){ var now = Date.now(); HIDDEN[x.id] = now; if(x.hook) HIDDEN[x.hook] = now; saveHidden(); }
+/* `quiet` (the timer) draws only when something changed, so selected text and focus stay. */
+var liveKey = "";
+function applyLive(quiet){
+  var list = liveSessions();
+  if(!firstLive) tidyTasks(list);
+  var rows = BASE.map(function(x){ return Object.assign({}, x); });
+  list.forEach(function(s){
+    var linked = rows.filter(function(x){ return x.hook && x.hook === s.id; })[0];
+    if(!s.s){  /* went quiet after the last list: no longer working or waiting */
+      if(linked && s.at > toMs(SNAP) && (linked.s === "working" || linked.s === "waiting")) linked.s = "done";
+      return;
+    }
+    var same = s.title ? rows.filter(function(x){ return !x.live && x.t.slice(0,120) === s.title; }) : [], twins = list.filter(function(x){ return x.s && x.title === s.title; });
+    var row = linked || (same.length === 1 && twins.length === 1 && !same[0].hook ? same[0] : null), u = new Date(s.sAt).toISOString();
+    /* The list is written during a turn of its writer and its time can be slightly off: an end event close before it wins over "working". */
+    var endedNear = row && !s.late && row.s === "working" && s.s !== "working" && s.sAt >= toMs(SNAP)-120000;
+    if(row){ row.hooked = true; if(s.busy || s.sAt >= toMs(SNAP) || endedNear){ row.s = s.s; row.u = u; row.ended = s.s === "done"; row.late = s.late; } }
+    else if(s.sAt >= toMs(SNAP)) rows.push({id:s.id, t:s.title || L[lang].unnamed+" "+s.id.slice(0,8), s:s.s, u:u, self:false, live:true, hooked:true, ended:s.s === "done", late:s.late});
+  });
+  /* Without hooks "working" is only as fresh as the list, so an older list is not proof. */
+  var all = rows.length; rows = rows.filter(function(x){ return !isHidden(x, list); }); hiddenN = all-rows.length;
+  rows.forEach(function(x){ x.unsure = x.s === "working" && !x.hooked && Date.now()-toMs(SNAP) > 120000; });
+  /* A session that left the list (closed or archived) no longer shows its agents. */
+  var shown = list.filter(function(s){ return s.at >= toMs(SNAP) || rows.some(function(x){ return x.id === s.id || (x.hook && x.hook === s.id); }); });
+  var order = {waiting:0, failed:1, blocked:2, working:3, done:4}, picked = SESSIONS[sel] && SESSIONS[sel].id;
+  rows.sort(function(a,b){ return order[a.s]-order[b.s] || toMs(b.u)-toMs(a.u); });
+  list.forEach(function(s){ BASE.forEach(function(x){ if(x.hook && x.hook === s.id) s.title = x.t; }); });
+  var runs = RUNDOCS.concat(liveRuns(shown)).filter(Boolean);
+  var subs = shown.reduce(function(n,s){ return n+s.busy; }, 0);
+  var key = JSON.stringify([rows, hiddenN, rows.map(function(x){ return x.s === "done" && Date.now()-toMs(x.u) > DONE_MAX; }), subs, runs, runs.map(function(r){ return [Date.now()-r.updated < FRESH, r.agents.filter(function(a){ return doneLong(a,r); }).length]; })]);
+  if(quiet && key === liveKey){ var text = snapText(); if($("snap").textContent !== text) $("snap").textContent = text; return; }
+  liveKey = key;
+  SESSIONS = rows.slice(0,50); sel = -1;
+  SESSIONS.forEach(function(x,i){ if(x.id === picked) sel = i; });
+  SUBAGENTS = subs;
+  setRuns(runs);
+  $("snap").textContent = snapText(); renderSessions();
+}
+
+/* ---- Sessions list ---- */
+/* The Stop hook says only that a turn ended; it may have ended with a question. */
+function whenText(x, f){ return L[lang].updated+" "+(x.late ? L[lang].lateAt : f(x.u)); }
+function stateLabel(x){ return x.unsure ? L[lang].unsure : x.ended ? L[lang].ended : L[lang][x.s]; }
+function stateBadge(x){ return badge(x.unsure ? "unsure" : x.s, stateLabel(x)); }
+var SKEYS = ["working","waiting","done","blocked","failed"];
+function badge(s,label){ var b = el("span","badge s-"+s); b.appendChild(el("i")); b.appendChild(document.createTextNode(label || L[lang][s])); return b; }
+function agoText(v){ var m = Math.round((Date.now()-toMs(v))/60000); return m < 1 ? L[lang].justNow : m < 120 ? L[lang].minAgo.replace("{n}",m) : fmt(v); }
+/* One line that proves the page is live: the newest hook event and how old it is, counted every second. */
+var liveOk = false;
+function lastEvent(){
+  var top = null;
+  EVENTS.forEach(function(e){ if(e.kind !== "task" && !e.late && (e.kind !== "agent" || e.agent) && Date.now()-e.at < DAY && (!top || e.at > top.at || (e.at === top.at && e.raw === "working"))) top = e; });
+  return top;
+}
+function renderLive(){
+  var T = L[lang], e = liveOk && lastEvent(), text = liveOk ? T.rtOn : T.rtOff;
+  if(e){
+    var s = SESSIONS.filter(function(x){ return (x.hook || x.id) === e.session; })[0], sec = Math.max(0,Math.round((Date.now()-e.at)/1000)), who = s ? s.t : T.unnamed+" "+e.session.slice(0,8);
+    var what = e.kind === "agent" ? (e.raw === "running" ? T.evCall+" "+e.agent : e.agent+" "+T.evEnd) : {working:T.evWork, done:T.evDone, waiting:T.evWait, failed:T.evFail}[e.raw] || "";
+    text += " · "+T.rtLast+" "+(sec < 60 ? T.secAgo.replace("{n}",sec) : agoText(e.at))+": "+who+(e.kind === "agent" && e.raw !== "running" ? ": " : " ")+what;
+  } else if(liveOk) text += " · "+T.evNone;
+  $("liveDot").className = liveOk ? "on" : "";
+  if($("liveText").textContent !== text) $("liveText").textContent = text;
+}
+setInterval(function(){ if(!document.hidden) renderLive(); }, 1000);
+function chatLink(x, fk){
+  if(!x || !LINKABLE.test(x.id)) return null;
+  var a = el("a","chat",L[lang].chat); a.href = "https://claude.ai/code/"+x.id; a.target = "_blank"; a.rel = "noopener"; a.setAttribute("data-fk",fk+x.id); a.setAttribute("aria-label",L[lang].chat+" "+x.t); return a;
+}
+/* Running agents of one session, each with its task names. */
+function sessAgents(x){
+  var out = [];
+  ALLRUNS.forEach(function(r){ if(r.slug === "live-"+(x.hook || x.id)) r.agents.forEach(function(a){ if(a.state === "running") out.push(a); }); });
+  return out;
+}
+function groupOf(x){ return x.unsure ? "old" : x.s === "working" ? "run" : x.s === "waiting" ? "wait" : x.ended && Date.now()-toMs(x.u) < 12*3600*1000 ? "end" : x.s === "done" ? "done" : "bad"; }
+function sessRow(x, kind){
+  var T = L[lang], li = el("li"), what = "";
+  if(kind === "run"){ var ag = sessAgents(x); what = ag.length ? "▶ "+T.uses+" "+ag.map(function(a){ return a.name+(a.tasks.length ? " ("+a.tasks.join(", ")+")" : /^×/.test(a.note) ? " "+a.note : ""); }).join(" · ") : T.self1; }
+  li.append(el("span","name",x.t)); if(what) li.append(el("span","what"+(ag.length ? " who" : ""),what));
+  li.append(el("span","when muted",x.late ? T.lateAt : agoText(x.u)));
+  var a = chatLink(x,"n"); if(a) li.append(a);
+  if(kind !== "run"){
+    var h = el("button","act",T.hide); h.type = "button"; h.title = T.hideHow; h.setAttribute("aria-label",T.hide+" "+x.t); h.setAttribute("data-fk","h"+x.id); h.onclick = function(){ hideSession(x); }; li.append(h);
+  }
+  return li;
+}
+function renderNow(){
+  keepFocus(function(){
+    var T = L[lang], box = $("groups"); box.textContent = "";
+    [["run",T.gRun],["wait",T.gWait],["end",T.gEnd],["bad",T.gBad],["old",T.gOld]].forEach(function(k){
+      var some = SESSIONS.filter(function(x){ return groupOf(x) === k[0]; });
+      if(!some.length && k[0] !== "run") return;
+      var h = el("h3","g-"+k[0]); h.append(el("i"), document.createTextNode(k[1]+" ("+some.length+")")); box.append(h);
+      if(!some.length){ box.append(el("p","muted",T.nobody)); return; }
+      var ul = el("ul"); some.forEach(function(x){ ul.append(sessRow(x,k[0])); }); box.append(ul);
+    });
+    if(hiddenN){ var u = el("button","act",T.unhide.replace("{n}",hiddenN)); u.type = "button"; u.style.marginTop = "14px"; u.setAttribute("data-fk","unhide"); u.onclick = function(){ HIDDEN = Object.create(null); saveHidden(); }; box.append(u); }
+    var done = SESSIONS.filter(function(x){ return groupOf(x) === "done"; }), dl = $("doneList");
+    $("doneBox").hidden = !done.length; $("doneHead").textContent = T.gDone+" ("+done.length+")";
+    dl.textContent = ""; done.forEach(function(x){ dl.append(sessRow(x,"done")); });
+  });
+  renderCard();
+}
+function renderSessions(){ renderNow(); renderLive(); }
+
+/* ---- Card of the clicked robot: who it is, what it does, for which session ---- */
+var cardBack = null;
+function agentWork(name){
+  var out = [];
+  ALLRUNS.forEach(function(r){
+    r.agents.forEach(function(a){
+      if(a.name !== name || Date.now()-(a.updated || r.updated) > FRESH) return;
+      var s = SESSIONS.filter(function(x){ return r.slug === "live-"+(x.hook || x.id); })[0];
+      out.push({state:a.state, tasks:a.tasks.length ? a.tasks : a.note && !/^×/.test(a.note) ? [a.note] : [], sess:s, title:s ? s.t : r.title, at:a.updated || r.updated});
+    });
+  });
+  var run = out.filter(function(w){ return w.state === "running"; });
+  return run.length ? run : out.sort(function(p,q){ return q.at-p.at; }).slice(0,1);
+}
+function openCard(key){ if($("card").hidden) cardBack = document.activeElement; selAgent = key; renderCard(); var x = $("card").querySelector(".x"); if(x) x.focus({preventScroll:true}); if(reduce) draw(0); }
+function closeCard(){ selAgent = ""; renderCard(); if(cardBack && cardBack.focus) cardBack.focus({preventScroll:true}); if(reduce) draw(0); }
+function renderCard(){
+  var c = $("card"), T = L[lang], main = selAgent.indexOf("main:") === 0, s = main ? SESSIONS.filter(function(x){ return "main:"+x.id === selAgent; })[0] : null, ra = BYNAME[selAgent];
+  keepFocus(function(){
+    c.textContent = ""; c.hidden = !(s || ra); if(c.hidden) return;
+    var h = el("h2","",s ? s.t : ra.name), x = el("button","x","✕"); h.id = "cardName"; x.type = "button"; x.setAttribute("aria-label",T.closeCard); x.setAttribute("data-fk","cardx"); x.onclick = closeCard; c.append(h,x);
+    function status(k){ var p = el("p","t-"+k,{running:"▶ "+T.stRun, waiting:"… "+T.stWait, done:"✓ "+T.stDone, idle:T.stIdle, failed:"✕ "+T.stBad}[k] || T.stIdle); p.style.fontWeight = "800"; c.append(p); }
+    if(s){
+      var g = groupOf(s); 
+      if(g === "end" || g === "old"){ var q = el("p","",g === "end" ? T.gEnd : T.gOld); q.style.fontWeight = "800"; c.append(q); } else status({run:"running",wait:"waiting",done:"idle",bad:"failed"}[g]);
+      c.append(el("p","muted",T.room+": "+T.mainRoom), el("p","muted",T.updated+" "+(s.late ? T.lateAt : agoText(s.u))));
+      sessAgents(s).forEach(function(a){ var j = el("div","job"); j.append(el("b","","▶ "+a.name)); (a.tasks.length ? a.tasks : [T.noTask]).forEach(function(k){ j.append(el("p","",k)); }); c.append(j); });
+      var l = chatLink(s,"c"); if(l){ var d = el("p"); d.append(l); c.append(d, el("p","muted",T.chatHow)); }
+      return;
+    }
+    var st = rosterView(ra.name).state, work = agentWork(ra.name);
+    status(st === "skipped" ? "idle" : st);
+    c.append(el("p","muted",T.room+": "+CLUSTER[ra.cluster].name)); if(ra.about) c.append(el("p","muted",T.duty+": "+ra.about));
+    work.forEach(function(w,i){
+      var j = el("div","job"); if(w.state !== "running") j.append(el("p","muted",T.lastWork));
+      (w.tasks.length ? w.tasks : w.state === "running" ? [T.noTask] : []).forEach(function(k){ j.append(el("b","",T.task+": "+k)); });
+      j.append(el("p","",T.from+": "+w.title), el("p","muted",(w.state === "running" ? T.since : T.updated)+" "+agoText(w.at)));
+      var l = chatLink(w.sess,"c"+i); if(l) j.append(l); c.append(j);
+    });
+    if(work.length) c.append(el("p","muted",T.chatHow));
+  });
+}
+document.addEventListener("keydown", function(e){ if(e.key === "Escape" && !$("card").hidden) closeCard(); });
+function snapText(){
+  var T = L[lang], at = toMs(SNAP);
+  return at ? (sessLive ? "" : T.stale+" · ")+T.updatedAt+" "+agoText(SNAP) : SESSIONS.length ? "" : T.noData;
+}
+var statusKey = "";
+function say(key){ statusKey = key || ""; $("status").textContent = statusKey ? L[lang][statusKey] : ""; }
+function renderAll(){
+  var T = L[lang];
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i]").forEach(function(n){ n.textContent = T[n.getAttribute("data-i")]; });
+  document.title = T.title;
+  $("lang").textContent = lang==="th" ? "EN" : "TH";
+  $("snap").textContent = snapText();
+  say(statusKey);
+  var lg = $("legend"); lg.textContent = "";
+  [["#4ade80",T.lgRun],["#fde047",T.lgWait],["#38bdf8",T.lgDone],["#64748b",T.lgIdle]].forEach(function(k){ var s = el("span"), i = el("i"); i.style.background = k[0]; s.append(i, document.createTextNode(k[1])); lg.append(s); });
+  renderSessions(); renderRuns();
+}
+
+$("lang").onclick = function(){ lang = lang==="th"?"en":"th"; try{ localStorage.setItem("ao-lang",lang); }catch(e){} if(store) applyLive(); renderAll(); draw(performance.now()); };
+$("theme").onclick = function(){
+  var d = document.documentElement, cur = d.getAttribute("data-theme"), sysDark = false;
+  try{ sysDark = matchMedia("(prefers-color-scheme: dark)").matches; }catch(e){}
+  d.setAttribute("data-theme", (cur||(sysDark?"dark":"light"))==="dark" ? "light" : "dark");
+};
+
+/* ---- Animation loop: one rAF, stopped while hidden or with reduced motion ---- */
+var raf = 0;
+function loop(t){ draw(t); raf = requestAnimationFrame(loop); }
+function sync(){
+  cancelAnimationFrame(raf); raf = 0; lastT = 0;
+  if(!document.hidden){ if(reduce) draw(0); else raf = requestAnimationFrame(loop); }
+}
+document.addEventListener("visibilitychange", sync);
+try{ motionQuery.addEventListener("change", function(e){ reduce = e.matches; rebuild(true); sync(); }); }catch(e){}
+
+/* ---- Live data (read-only) ---- */
+var STATUSES = {working:1, waiting:1, done:1, blocked:1, failed:1};
+function known(s){ return typeof s === "string" && Object.prototype.hasOwnProperty.call(STATUSES, s); }
+/* Ids and titles go into a prompt the user pastes to Claude: keep each on one line. */
+function oneLine(v, max){ return str(v, max*2).replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max); }
+/* A small stand-in for the document store that the page was written for: it asks the local server every 2 seconds. */
+var POLL = 2000, base = location.protocol === "file:" ? "" : "/api/", fails = 0;
+function send(ids){
+  return fetch(base+"hidden", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ids:ids})}).then(function(r){ if(!r.ok) throw r; });
+}
+var local = {doc:function(path){
+  return path === "monitor/hidden" ? {set:function(d){ return send(d.ids); }}
+    : {update:function(){ return Promise.resolve(); }, delete:function(){ return Promise.resolve(); }};  /* the hook writes times and removes old events */
+}};
+var lastBody = "";
+function take(d, body){
+  if(fails || !store){ fails = 0; say(""); }
+  store = local; sessLive = runsLive = liveOk = true; heartbeat();
+  if(body === lastBody) return;
+  lastBody = body;
+  var now = Date.now(), live = d.live && typeof d.live === "object" ? d.live : {}, runs = d.runs && typeof d.runs === "object" ? d.runs : {}, ids = d.hidden && typeof d.hidden === "object" ? d.hidden : {};
+  EVENTS = Object.keys(live).map(function(id){ return cleanEvent(id, live[id], now); }).filter(Boolean); firstLive = false;
+  RUNDOCS = Object.keys(runs).map(function(id){ return cleanRun(id, runs[id]); });
+  HIDDEN = Object.create(null); Object.keys(ids).forEach(function(k){ if(typeof ids[k] === "number") HIDDEN[k] = ids[k]; });
+  applyLive();
+}
+function offline(){ fails++; if(fails < 2 && store) return; lastBody = ""; sessLive = runsLive = liveOk = false; say("noLive"); $("snap").textContent = snapText(); renderLive(); }
+function poll(){
+  if(!base){ offline(); return; }  /* opened as a file: there is no server to ask */
+  if(document.hidden && store){ setTimeout(poll, POLL); return; }
+  fetch(base+"state", {cache:"no-store"}).then(function(r){ if(!r.ok) throw r; return r.text(); })
+    .then(function(body){ take(JSON.parse(body), body); }).catch(offline).then(function(){ setTimeout(poll, POLL); });
+}
+
+window.addEventListener("resize", resize);
+try{ new ResizeObserver(resize).observe($("scene")); }catch(e){}
+/* States also expire with time alone, so an idle page is worked out again. */
+function tick(){ heartbeat(); if(document.hidden) return; if(store){ applyLive(true); renderNow(); } else $("snap").textContent = snapText(); }
+setInterval(tick, 30000);
+document.addEventListener("visibilitychange", tick);
+renderAll(); resize(); sync();
+try{ document.fonts.ready.then(function(){ draw(performance.now()); }); }catch(e){}
+poll();
+</script>
+</html>

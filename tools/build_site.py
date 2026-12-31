@@ -1,7 +1,8 @@
-"""Build site/index.html: one standalone page with three tabs.
+"""Build site/index.html (one page with four tabs) and site/office.html.
 
-Tabs: the agent diagram, the latest audit report, and a structure diagram
-generated from the current file tree. Stdlib only, no network, no LLM.
+Tabs: the agent diagram, the latest audit report, a structure diagram generated
+from the current file tree, and the Agent Office Monitor (site/office.html, live
+while my-project/agent-office-monitor/start.bat runs). Stdlib only, no network, no LLM.
 Re-run after /full-audit-and-testing to refresh the audit tab:
 
     python tools/build_site.py
@@ -11,12 +12,14 @@ import datetime
 import html
 import json
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "site" / "index.html"
 AGENT_DIAGRAM = ROOT / "AI Agent Diagram.html"
 AUDIT_REPORT = ROOT / "audit-report.html"
+OFFICE = ROOT / "my-project" / "agent-office-monitor"
 
 # Agent file prefix -> cluster label. First match wins; unmatched files go to "Library core".
 CLUSTERS = [
@@ -241,6 +244,7 @@ svg .bus { fill: var(--muted); font-size: 12px; }
     <button role="tab" data-tab="diagram" aria-selected="true">Agent Diagram</button>
     <button role="tab" data-tab="audit" aria-selected="false">Audit Report</button>
     <button role="tab" data-tab="structure" aria-selected="false">Structure</button>
+    <button role="tab" data-tab="office" aria-selected="false">Agent Office</button>
   </nav>
   <button id="theme" title="Toggle theme">◐</button>
 </header>
@@ -254,6 +258,7 @@ svg .bus { fill: var(--muted); font-size: 12px; }
       <i style="background:var(--retired)"></i>retired</p>
     <div class="scroll">__SVG__</div>
   </section>
+  <section id="office"><iframe title="Agent Office Monitor" data-src="office.html"></iframe></section>
 </main>
 __DATA__
 <script>
@@ -261,6 +266,8 @@ __DATA__
   var loaded = {};
   function load(id) {
     if (loaded[id]) return;
+    var page = document.querySelector("#" + id + " iframe[data-src]");
+    if (page) { page.src = page.dataset.src; loaded[id] = true; return; }
     var data = document.getElementById("src-" + id);
     if (!data) return;
     document.querySelector("#" + id + " iframe").srcdoc = JSON.parse(data.textContent);
@@ -308,7 +315,10 @@ def main():
                      + json_script("src-audit", audit)))
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text(page, encoding="utf-8", newline="\n")
-    print(f"Wrote {OUT.relative_to(ROOT)} ({OUT.stat().st_size // 1024} KB): {counts}")
+    sys.path.insert(0, str(OFFICE))
+    import office
+    office.write_page(OUT.parent)
+    print(f"Wrote {OUT.relative_to(ROOT)} and office.html ({OUT.stat().st_size // 1024} KB): {counts}")
 
 
 if __name__ == "__main__":

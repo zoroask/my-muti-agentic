@@ -78,7 +78,8 @@ The `name:` frontmatter field does not change with this convention — it's stil
 | `PostToolUse` (Write/Edit) | After a file under `.claude/lessons/` changes | Runs `lessons_refresh.py` — reports lesson counts; never blocks |
 | `SubagentStop` | When a sub-agent finishes | Runs `lessons_capture.py` — queues its lesson candidates; never blocks |
 | `SessionStart` | At chat start | Runs `lessons_remind.py` — reminds of lessons that wait |
+| `UserPromptSubmit`, `SubagentStart`, `SubagentStop`, `Notification`, `Stop`, `StopFailure`, `Interrupt`, `PreToolUse`/`PostToolUse` (Agent) | Session and agent events | Runs `office_event.py` — writes states for the Agent Office Monitor (`my-project/agent-office-monitor/`); never blocks |
 | `Stop` (in `settings.local.json`) | When a response finishes | Runs `notify_done.ps1` — finish notification; launches `notify_popup.ps1` → `focus_session.ps1` |
 
-Hook scripts: `.claude/hooks/path_guard.py`, `.claude/hooks/env_guard.py`, `.claude/hooks/commit_gate.py`, `.claude/hooks/auto_mode.py`, `.claude/hooks/agent_graph_sync.py`, `.claude/hooks/lessons_capture.py`, `.claude/hooks/lessons_remind.py`, `.claude/hooks/lessons_refresh.py`, `.claude/hooks/syntax_check.py`
+Hook scripts: `.claude/hooks/path_guard.py`, `.claude/hooks/env_guard.py`, `.claude/hooks/commit_gate.py`, `.claude/hooks/auto_mode.py`, `.claude/hooks/agent_graph_sync.py`, `.claude/hooks/lessons_capture.py`, `.claude/hooks/lessons_remind.py`, `.claude/hooks/lessons_refresh.py`, `.claude/hooks/office_event.py`, `.claude/hooks/syntax_check.py`
 Hook config: `.claude/settings.json`

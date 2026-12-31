@@ -35,6 +35,7 @@ Project hooks are configured in `.claude/settings.json`.
 - **PostToolUse (Write/Edit; acts only on files under `.claude/lessons/`)**: `lessons_refresh.py` — reports the lesson and alert counts; writes no file and never blocks
 - **SubagentStop**: `lessons_capture.py` — puts the `Lesson candidates:` of a sub-agent's report in `.claude/lessons/pending.md` through `scripts/lessons_queue.py`, which refuses personal data and secrets; never blocks
 - **SessionStart**: `lessons_remind.py` — reminds of security and permission lessons that wait for the user, and of the others from 5 items on; prints ids and agent names only
+- **UserPromptSubmit, SubagentStart, SubagentStop, Notification, Stop, StopFailure, Interrupt, PreToolUse and PostToolUse (Agent)**: `office_event.py` — writes one small event file to `runs/office/live/` (gitignored) for the Agent Office Monitor: ids, session title, agent name, short task name and state only, never prompts or replies; never blocks
 - See `.claude/settings.json` and `.claude/hooks/` for details
 
 ---
