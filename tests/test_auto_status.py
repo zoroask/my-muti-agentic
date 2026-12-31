@@ -123,6 +123,18 @@ class AutoStatusTest(unittest.TestCase):
         self.assertEqual(self.run_cli("--agent", "Worker 2", "--at", "build")[0], 2)
         self.assertEqual(self.run_cli("--agent", "Worker 2", "--at", "lobby", "--agent-state", "running")[0], 2)
 
+    def test_unlock_takes_exact_library_files_before_go_only(self):
+        self.init()
+        good = ["CLAUDE.md", ".claude/hooks/path_guard.py", ".claude/skills/web-review/SKILL.md", "agent_runtime/audit.py"]
+        for name in good + good[:1]:
+            self.assertEqual(self.run_cli("--unlock", name)[0], 0, name)
+        for name in (".env", ".claude/settings.json", ".claude/hooks/auto_mode.py", ".claude/hooks/commit_gate.py",
+                     ".claude/hooks", ".claude/hooks/../settings.json", ".claude/lessons/log.md", "README.md", ".claude/hooks/*.py"):
+            self.assertEqual(self.run_cli("--unlock", name)[0], 2, name)
+        self.assertEqual(self.read()["unlocked"], good)
+        self.run_cli("--stage", "confirm", "--state", "done")
+        self.assertEqual(self.run_cli("--unlock", ".claude/agents/base-agent.md")[0], 2)
+
     def test_budget_flag(self):
         self.init()
         self.assertIn("OVER_BUDGET=no", self.run_cli("--calls", "12")[1])

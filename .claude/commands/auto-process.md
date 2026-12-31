@@ -28,13 +28,29 @@ sub-agents.
    logic choices: ask the `/giveme-design` questions here, but write no `design-recap.md`;
    the recap goes on the R3 screen. No design choice at all: mark the stage skipped.
 6. **R3 Confirm.** One screen: requirements, assumptions and verdict (Pass / Pass with
-   assumptions / Blocked); design (the user may change it); team; budget by phase (design,
+   assumptions / Blocked); design (the user may change it); team; **library files to unlock**
+   (see Library unlock; "none" for ordinary work); budget by phase (design,
    build, cross-audit, fix, final audit); **confirmed files** (always `audit-report.html`)
    plus one output folder for new files; a pre-set answer for every nested STOP; expected
    Deferred items. Say that "go" replaces the write gates of `/focus-project` and
    `/project-design`, only for the listed files. Blocked: nothing runs.
    Else wait for "go": the only confirmation, covering only what this screen lists. Then say
    once: "Full-operating mode is on for this task."
+
+## Library unlock
+For a task that changes this library, so that the run is not stopped half-way.
+- At R3 list each library file the task will change or create, by exact path, with one reason
+  each: `CLAUDE.md`, or a file in `.claude/agents/`, `.claude/skills/`, `.claude/commands/`,
+  `.claude/hooks/` or `agent_runtime/`. No folders. Mark each hook with "guard change".
+- Record them before "go": `python scripts/auto_status.py <slug> --unlock <file>` (repeatable).
+  The hook reads the list once, at the user's own typed "go", and prints what is open. A "go" with
+  extra words, or an answer in a question box, unlocks nothing: ask for a plain "go".
+- After "go" the list is fixed. A library file outside it stays blocked: mark it Deferred, go on
+  with the rest, and offer it in the report.
+- Never unlocked: `auto_mode.py` and `commit_gate.py` (they enforce this mode), `.claude/settings*.json`,
+  `.claude/lessons/` and `.env` files. Change those outside the mode.
+- After each hook change run its tests at once; a broken guard blocks every later step.
+- Nothing is committed: the user reviews the diff at the end and asks for one commit and push.
 
 ## Team
 Call agents directly. Never use `/project-design`, `/focus-project`, `/run-agents` or
@@ -125,22 +141,21 @@ needs it: without a run record it blocks every sub-agent call after "go".
   to commit or push is not approval.
 - Never delete or move a file, and never overwrite one you have not read.
 - Write only inside this project: the confirmed files, the output folder and this run's
-  `runs/auto-process/<slug>/`. Never touch `.env` files, `.claude/settings.json`,
-  `.claude/hooks/` or `CLAUDE.md`.
-- Never change the library in the mode: `.claude/agents/`, `.claude/skills/`,
-  `.claude/commands/`, `.claude/lessons/` or `agent_runtime/`. That work goes through
-  `/audit-chain` with its own approval gates; say so at R3. One exception:
+  `runs/auto-process/<slug>/`. Never touch `.env` files or `.claude/settings.json`.
+- Never change `CLAUDE.md`, `.claude/hooks/`, `.claude/agents/`, `.claude/skills/`,
+  `.claude/commands/` or `agent_runtime/`, except the files the user unlocked (see Library
+  unlock). Never change `.claude/lessons/`. One exception:
   `.claude/lessons/pending.md`, written only by the capture hook or `scripts/lessons_queue.py add`.
 - No outward-facing action: nothing newly visible to others, and no PR, issue, comment,
   message, share or publish.
 - Stage 10 is not run here: lesson candidates only go to the queue (`lessons_queue.py` refuses
   `auto-save`, `decide` and `forget`). Never change a requirement silently.
-- **Deferred:** push, commit, library change, publish and lesson or memory saves are not
+- **Deferred:** push, commit, a library change that is not unlocked, publish and lesson or memory saves are not
   done: note each as Deferred and continue. If the deliverable itself needs one, stop at R3.
 - **In code:** from "go" (or the confirm stage marked done) `auto_mode.py` blocks commit, push
   and other history, restore or `git apply` commands, deletes and moves, direct writes to `.env`,
   `CLAUDE.md`, `agent_runtime/` and the `.claude/` settings, hooks, agents, skills, commands
-  and lessons, budget changes, and new sub-agent calls without a run record or at 120% of the
+  and lessons (except the unlocked files), budget changes, and new sub-agent calls without a run record or at 120% of the
   budget. It stops when the user sends a short "stop" or "หยุด", or starts another command
   (`/language-mode` too), or at the user's next message after the report stage is marked done.
   If the user asks to change something instead, ask them to send "stop" first.

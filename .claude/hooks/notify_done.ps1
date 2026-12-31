@@ -1,5 +1,8 @@
 # Notify when Claude Code finishes a turn.
 #
+# hook-wiring: external - wired as the Stop hook in settings.local.json, which
+# is not tracked.
+#
 # Records the session's window handle, launches a detached clickable panel
 # (notify_popup.ps1), and flashes the taskbar button. Returns immediately - the
 # panel outlives this process, so the hook never waits on it.
