@@ -4,9 +4,10 @@ import { CheckCircle2, AlertTriangle, XCircle, X } from 'lucide-react'
 type ToastVariant = 'success' | 'warning' | 'error'
 
 interface ToastMessageProps {
+  id: string
   variant: ToastVariant
   message: string
-  onDismiss: () => void
+  onDismiss: (id: string) => void
 }
 
 type LucideIcon = typeof CheckCircle2
@@ -26,11 +27,11 @@ const VARIANT_CONFIG: Record<ToastVariant, VariantConfig> = {
 
 const DISMISS_DELAY_MS = 5000
 
-export default function ToastMessage({ variant, message, onDismiss }: ToastMessageProps) {
+export default function ToastMessage({ id, variant, message, onDismiss }: ToastMessageProps) {
   useEffect(() => {
-    const timer = setTimeout(onDismiss, DISMISS_DELAY_MS)
+    const timer = setTimeout(() => onDismiss(id), DISMISS_DELAY_MS)
     return () => clearTimeout(timer)
-  }, [onDismiss])
+  }, [id, onDismiss])
 
   const { Icon, borderClass, iconClass, srLabel } = VARIANT_CONFIG[variant]
 
@@ -46,7 +47,7 @@ export default function ToastMessage({ variant, message, onDismiss }: ToastMessa
         <p className="text-sm text-text leading-snug">{message}</p>
       </div>
       <button
-        onClick={onDismiss}
+        onClick={() => onDismiss(id)}
         className="flex-shrink-0 text-muted hover:text-text transition-colors focus:outline-none focus:ring-2 focus:ring-accent rounded"
         aria-label="Dismiss notification"
       >

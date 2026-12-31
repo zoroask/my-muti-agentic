@@ -45,7 +45,7 @@
 | A6 | Date filter: calendar date-range picker, daily granularity | default |
 | A7 | Density: Compact | default |
 | A8 | Typography: System sans | default |
-| A9 | Navigation: Top tabs (Overview, By Agent, By Skill, By Command) | default |
+| A9 | Navigation: Top tabs (Overview, By Agent, By Skill, By Command, By MCP, By Model) | default; last two chosen by the user 2026-12-31 |
 | A10 | Responsiveness: Desktop only | default |
 | A11 | Motion: Subtle — hover/fades ≤200 ms, honours reduced-motion | default |
 | A12 | Accessibility: WCAG 2.2 AA | default |
@@ -57,7 +57,7 @@
 
 | ID | Risk |
 |---|---|
-| OQ1 | Exact .jsonl field names unverified — attribution logic (R2–R5) may need revision; assumed field names listed in Text Design |
+| OQ1 | Closed 2026-10-30: field names checked on real files. Still open: the cost field and the agent-to-command link (see Transcript fields) |
 | OQ2 | Volume/performance unknown — Refresh may be slow on large histories; mitigate with batch read + progress indicator |
 | OQ3 | Empty transcript folder — show empty-state message |
 
@@ -125,7 +125,9 @@ Contrast: `#f8fafc` on `#0f172a` = 17.5:1 (exceeds AA). `#94a3b8` on `#0f172a` =
 | Overview | Aggregate totals across all categories; date filter | R1, R9, R11 |
 | By Agent | Per-agent token breakdown; date filter | R2, R5, R9, R11 |
 | By Skill | Per-skill token breakdown; date filter | R3, R5, R9, R11 |
-| By Command | Per-command token breakdown; date filter | R4, R5, R9, R11 |
+| By Command | Per-command token breakdown; date filter; optional: include started agents | R4, R5, R9, R11 |
+| By MCP | Turns attributed to an MCP server; date filter | R9, R11 |
+| By Model | Per-model token breakdown; date filter | R9, R11 |
 
 **Component inventory:**
 
@@ -137,7 +139,7 @@ Contrast: `#f8fafc` on `#0f172a` = 17.5:1 (exceeds AA). `#94a3b8` on `#0f172a` =
 | TokenTable | default, loading, empty, error |
 | ToastMessage | success, warning, error (role="alert") |
 | EmptyState | no-data, scan-error |
-| LoadingSpinner | active |
+| Checkbox | on, off (auto-refresh, include agents) |
 
 **ASCII wireframe — Overview screen:**
 
@@ -163,9 +165,9 @@ Contrast: `#f8fafc` on `#0f172a` = 17.5:1 (exceeds AA). `#94a3b8` on `#0f172a` =
 └─────────────────────────────────────────────────────────────┘
 ```
 
-By Agent / By Skill / By Command: same layout, data scoped to that category.
+The other tabs: same layout, data scoped to that category. The wireframe predates the By MCP and By Model tabs, the auto-refresh checkbox and the estimated-cost card (Overview).
 
-**Navigation map:** Overview ↔ By Agent ↔ By Skill ↔ By Command (top tabs). Any screen → [Refresh] → same screen + ToastMessage. Any screen → [change date range] → same screen filtered.
+**Navigation map:** Overview ↔ By Agent ↔ By Skill ↔ By Command ↔ By MCP ↔ By Model (top tabs). Any screen → [Refresh] → same screen + ToastMessage. Any screen → [change date range] → same screen filtered.
 
 **Accessibility:** All interactive elements have visible focus rings. Charts include `aria-label`. ToastMessage uses `role="alert"`. Colour is never the only signal — labels accompany all chart bars.
 
@@ -181,35 +183,40 @@ By Agent / By Skill / By Command: same layout, data scoped to that category.
 | AttributionEngine | Classifies each turn: subagent → agent; slash-command → command; skill tool call → skill; else → main_session (approximate, A3) |
 | TokenStore | SQLite wrapper: schema creation, replace a session's turns, date-filtered SELECT aggregates |
 | FastAPI App | Entry point; mounts API routes; serves React `dist/` as static files |
-| API Routes | Five modules: summary, by_agent, by_skill, by_command, refresh |
-| React Frontend | SPA in `dist/`; four screens; shared components; calls local API only |
+| API Routes | `summary`, `by_category` (five routes) and `refresh`, with shared `models` |
+| React Frontend | SPA in `dist/`; six tabs rendered by `App.tsx`; shared components; calls local API only |
 
-### Assumed .jsonl field names (OQ1 — verify against a real file before implementing S2)
+### Transcript fields (OQ1, checked on real files 2026-10-30)
 
-Each line assumed to be a JSON object with:
-- `sessionId` or `uuid` — session identifier
-- `timestamp` — ISO-8601 string
-- `message.usage.input_tokens`, `message.usage.output_tokens`, `message.usage.cache_read_input_tokens`, `message.usage.cache_creation_input_tokens`
-- Attribution signal: subagent lines have `parentMessageId` or `type: "tool_result"` with agent name; command lines have `message.content` starting with `/`; skill lines have a tool call with skill name. **This schema is a hypothesis.**
+- Counted lines: `type == "assistant"` with `message.usage` (`input_tokens`, `output_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens`). Lines that repeat a `message.id` are counted once.
+- `attributionAgent` → agent. `attributionSkill` → skill, or command if the user typed it as `/name` earlier in the same file.
+- `message.model` → model. `attributionMcpServer` → MCP server.
+- **Not yet checked on real files:** the place of `totalCostUSD` (`cost-state` lines), and the link from `<session>/subagents/*.jsonl` to `<session>.jsonl`.
 
 ### API contracts
 
-`GET /api/summary?start=YYYY-MM-DD&end=YYYY-MM-DD`
+`GET /api/summary`, `/api/by-agent`, `/api/by-skill`, `/api/by-command`, `/api/by-mcp`, `/api/by-model`, all with optional `start` and `end`:
+
+- `start` is inclusive. `end` is exclusive when it is an instant (`2026-11-02T17:00:00.000Z`), and includes the whole UTC day when it is a plain date (`2026-11-02`). A bad value returns 422.
+- The browser sends local midnight as UTC instants, so a picked day is the user's local day.
+- `by-command` takes `include_agents=true` to add the agents each command started (approximate: the last command typed before the agent began).
+
 ```json
 {
-  "date_range": {"start": "string", "end": "string"},
+  "date_range": {"start": "string|null", "end": "string|null"},
   "total": {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0},
-  "rows": [{"category": "agent|skill|command|main_session", "name": "string",
-            "input": 0, "output": 0, "cache_read": 0, "cache_write": 0}]
+  "rows": [{"category": "string", "name": "string", "input": 0, "output": 0, "cache_read": 0, "cache_write": 0}],
+  "cost_usd": null
 }
 ```
 
-`GET /api/by-agent`, `GET /api/by-skill`, `GET /api/by-command` — same shape, rows filtered to the matching category.
+`cost_usd` is filled only by `/api/summary`: the sum of whole-session costs, each counted on the day of that session's last turn. `null` means no session in range has a cost.
 
-`POST /api/refresh`
-```json
-{"status": "ok|partial", "sessions_scanned": 0, "errors": [{"file": "string", "error": "string"}]}
-```
+`POST /api/refresh` returns `{"status": "ok|partial|busy", "sessions_scanned": 0, "errors": [{"file": "string", "error": "string"}]}`. `busy` means another scan is running.
+
+### Database
+
+`data/tokens.db` is created when the server starts or `scanner.py` runs. `PRAGMA user_version` holds the schema version. An older database is upgraded in place: no row is lost, existing files are read once more to fill the new columns, and rows whose transcript is gone keep the model `unknown`.
 
 ### Tech stack
 
@@ -234,28 +241,30 @@ my-project/token-usage-monitor/
 │   ├── db.py                — TokenStore  R7 R10
 │   ├── routes/
 │   │   ├── summary.py       — GET /api/summary  R1 R9
-│   │   ├── by_category.py   — GET /api/by-{agent,skill,command}  R2–R4 R9
+│   │   ├── by_category.py   — GET /api/by-{agent,skill,command,mcp,model}  R2–R4 R9
+│   │   ├── models.py        — response models, date-bound parsing  R9
 │   │   └── refresh.py       — POST /api/refresh  R11
+│   ├── tests/               — pytest, synthetic data only
 │   └── requirements.txt
 ├── frontend/
 │   ├── package.json
-│   ├── tailwind.config.js
+│   ├── tailwind.config.ts
 │   ├── postcss.config.js
 │   ├── vite.config.ts       — builds to ../backend/dist/
 │   └── src/
-│       ├── App.tsx           — tab routing  A9
+│       ├── App.tsx           — all tabs, filters, refresh  A9
 │       ├── components/
 │       │   ├── FilterBar.tsx        R9
 │       │   ├── TokenCard.tsx        R1
 │       │   ├── DistributionChart.tsx  R1–R4
 │       │   ├── TokenTable.tsx       R1–R4
 │       │   ├── ToastMessage.tsx     R11 R12
+│       │   ├── Checkbox.tsx         R4 R11
 │       │   └── EmptyState.tsx       OQ3
-│       └── screens/
-│           ├── Overview.tsx         R1 R9
-│           └── ByCategory.tsx       R2–R5 R9
+├── start.bat                 — set up, build and start
+├── scan.bat                  — scan once, for Task Scheduler
 └── data/
-    └── tokens.db             — created on first Refresh  A5
+    └── tokens.db             — created on server start or first scan  A5
 ```
 
 ### Non-functional
@@ -266,7 +275,7 @@ my-project/token-usage-monitor/
 
 **Error handling:** Malformed .jsonl lines skipped with warning (R12). SQLite errors return HTTP 500 with a message, no stack trace.
 
-**Security:** Server binds to `127.0.0.1` only. CORS restricted to `http://localhost:8000`. No filesystem access outside transcript-folder and `data/tokens.db` (R6).
+**Security:** Server binds to `127.0.0.1` only. Requests with a Host other than `127.0.0.1` or `localhost` get 400 (stops DNS rebinding). CORS allows only the local dev servers on ports 3000 and 5173. No filesystem access outside transcript-folder and `data/tokens.db` (R6).
 
 **Out of scope:** Multi-project support, user accounts, real-time streaming, editing transcript files, any LLM call (R8).
 
@@ -314,10 +323,10 @@ Done check for Milestone 1: Browser opens to dark dashboard at localhost:8000; s
 | S3 | SQLite schema + TokenStore (sessions, turns tables) | R7 R10 | Web App Lead | S1 | db.py | Schema created; INSERT and date-filtered SELECT work on test data | 1 | 2026-11-06 | 2026-11-06 | yes | [ ] |
 | S4 | FastAPI GET /api/summary, /api/by-{agent,skill,command} | R1 R2 R3 R4 R9 | Web App Lead | S3 | routes/summary.py, routes/by_category.py | curl returns correct JSON shape; date params filter correctly | 1 | 2026-11-07 | 2026-11-07 | yes | [ ] |
 | S5 | FastAPI POST /api/refresh | R11 | Web App Lead | S2 S3 S4 | routes/refresh.py | POST triggers scan; new sessions and new turns in changed files appear in GET responses; errors in JSON | 1 | 2026-11-10 | 2026-11-10 | yes | [ ] |
-| S6 | React shared components: FilterBar, TokenCard, ToastMessage, EmptyState, LoadingSpinner | R1 R9 R11 R12 | Web App Lead | S1 | components/*.tsx | Each component renders with mock props; no console errors | 2 | 2026-11-11 | 2026-11-12 | yes | [ ] |
+| S6 | React shared components: FilterBar, TokenCard, ToastMessage, EmptyState | R1 R9 R11 R12 | Web App Lead | S1 | components/*.tsx | Each component renders with mock props; no console errors | 2 | 2026-11-11 | 2026-11-12 | yes | [ ] |
 | S7 | DistributionChart (react-chartjs-2) + TokenTable | R1 R2 R3 R4 | Web App Lead | S6 | DistributionChart.tsx, TokenTable.tsx | Bar chart renders with mock data; table renders sortable rows | 2 | 2026-11-13 | 2026-11-14 | yes | [ ] |
-| S8 | Overview screen: wires FilterBar + TokenCards + DistributionChart + TokenTable to GET /api/summary | R1 R9 | Web App Lead | S4 S6 S7 | Overview.tsx | Browser shows Overview with real DB data; date filter updates display | 1 | 2026-11-17 | 2026-11-17 | yes | [ ] |
-| S9 | ByCategory screen ×3 (By Agent/Skill/Command); Refresh wired to POST /api/refresh + ToastMessage | R2 R3 R4 R5 R11 | Web App Lead | S5 S6 S7 S8 | ByCategory.tsx, App.tsx | All four tabs navigate; Refresh shows toast; EmptyState shown when no rows | 1 | 2026-11-18 | 2026-11-18 | yes | [ ] |
+| S8 | Overview screen: wires FilterBar + TokenCards + DistributionChart + TokenTable to GET /api/summary | R1 R9 | Web App Lead | S4 S6 S7 | App.tsx | Browser shows Overview with real DB data; date filter updates display | 1 | 2026-11-17 | 2026-11-17 | yes | [ ] |
+| S9 | ByCategory screen ×3 (By Agent/Skill/Command); Refresh wired to POST /api/refresh + ToastMessage | R2 R3 R4 R5 R11 | Web App Lead | S5 S6 S7 S8 | App.tsx | All four tabs navigate; Refresh shows toast; EmptyState shown when no rows | 1 | 2026-11-18 | 2026-11-18 | yes | [ ] |
 | S10 | Vite production build; FastAPI serves dist/; verify no CDN requests | R13 | Web App Lead | S9 | dist/ folder, updated main.py | App loads with Wi-Fi off; devtools show no external network requests | 1 | 2026-11-19 | 2026-11-19 | yes | [ ] |
 | S11 | End-to-end smoke test with real .jsonl files; document resolved OQ1 | R1–R13 | Web App Lead | S10 | test notes | All 13 Rs pass; .jsonl field names documented | 1 | 2026-11-20 | 2026-11-20 | yes | [ ] |
 | — | Buffer (20%) | — | — | S11 | — | — | 2 | 2026-11-24 | 2026-11-25 | — | [ ] |
@@ -377,27 +386,28 @@ my-project/token-usage-monitor/          root
 │   ├── db.py                            TokenStore (SQLite)  R7 R10  [Backend Coder]
 │   ├── routes/
 │   │   ├── summary.py                   GET /api/summary  R1 R9  [Backend Coder]
-│   │   ├── by_category.py               GET /api/by-{agent,skill,command}  R2–R4 R9  [Backend Coder]
+│   │   ├── by_category.py               GET /api/by-{agent,skill,command,mcp,model}  R2–R4 R9  [Backend Coder]
+│   │   ├── models.py                    response models, date-bound parsing  R9  [Backend Coder]
 │   │   └── refresh.py                   POST /api/refresh  R11  [Backend Coder]
+│   ├── tests/                           pytest, synthetic data only  [Backend Coder]
 │   └── requirements.txt
 ├── frontend/                            Frontend layer
 │   ├── vite.config.ts                   builds to backend/dist/  R13  [Frontend Coder]
-│   ├── tailwind.config.js
+│   ├── tailwind.config.ts
 │   ├── postcss.config.js
 │   └── src/
-│       ├── App.tsx                      tab routing  A9  [Frontend Coder]
+│       ├── App.tsx                      all tabs, filters, refresh  A9  [Frontend Coder]
 │       ├── components/
 │       │   ├── FilterBar.tsx            R9  [Frontend Coder]
 │       │   ├── TokenCard.tsx            R1  [Frontend Coder]
 │       │   ├── DistributionChart.tsx    R1–R4  [Frontend Coder]
 │       │   ├── TokenTable.tsx           R1–R4  [Frontend Coder]
 │       │   ├── ToastMessage.tsx         R11 R12  [Frontend Coder]
+│       │   ├── Checkbox.tsx             R4 R11  [Frontend Coder]
 │       │   └── EmptyState.tsx           OQ3  [Frontend Coder]
-│       └── screens/
-│           ├── Overview.tsx             R1 R9  [Frontend Coder]
-│           └── ByCategory.tsx           R2–R5 R9  [Frontend Coder]
+├── start.bat, scan.bat                  start the app; scan once for Task Scheduler
 ├── data/
-│   └── tokens.db                        SQLite; created on first Refresh  R10 A5
+│   └── tokens.db                        SQLite; created on server start or first scan  R10 A5
 └── External
     ├── react-chartjs-2 + Chart.js       MIT
     ├── lucide-react                     MIT
@@ -455,17 +465,16 @@ flowchart TD
     B --> C{For each file}
     C --> D{File size or modified time\nchanged since last scan?}
     D -->|no| E[Skip file]
-    D -->|yes| D2[Delete this session's\nold turns from DB]
-    D2 --> F[Read next line]
+    D -->|yes| F[Read next line]
     F --> G{End of file?}
-    G -->|yes| H[Save file size and\nmodified time on session]
+    G -->|yes| H[One transaction: replace the turns the\nfile has, keep the others; save file size and modified time]
     G -->|no| I{Valid JSON?}
     I -->|no| J[Log error + file\ncontinue R12]
     J --> F
     I -->|yes| K{Attribution\nfields present?}
     K -->|no| L[Label: main_session R5]
     K -->|yes| M[Label: agent/skill/command\nR2 R3 R4]
-    L --> N[INSERT turn\ntoken counts only R7]
+    L --> N[Collect turn\ntoken counts only R7]
     M --> N
     N --> F
     H --> O{More files?}
@@ -476,7 +485,7 @@ flowchart TD
     Q --> R([Done])
 ```
 
-Caption: A changed or new file is re-read in full and its turns replaced, so a growing session is never double-counted and never missed (R11). Every malformed line is skipped; app never crashes on a bad file (R12). Attribution falls back to main_session when fields are absent (R5).
+Caption: A changed or new file is re-read in full. Stored turns that the file also has are replaced and the others are kept, so a growing session is not double-counted and a shortened one keeps its history (R11). A moved or copied transcript with the same file name keeps its session id. Limit: a copy under another name ("x - Copy.jsonl") counts as a new session. Every malformed line is skipped; app never crashes on a bad file (R12). Attribution falls back to main_session when fields are absent (R5).
 
 ---
 
@@ -490,6 +499,9 @@ erDiagram
         string scanned_at "ISO-8601 timestamp of last scan"
         integer file_size "bytes at last scan"
         string file_mtime "file modified time at last scan"
+        real cost_usd "last totalCostUSD, or null"
+        string parent_path "parent transcript of a subagent file"
+        string first_ts "first timestamp in the file"
     }
     TURN {
         integer id PK "auto-increment"
@@ -501,11 +513,20 @@ erDiagram
         integer output_tokens
         integer cache_read_tokens
         integer cache_write_tokens
+        string model "model id or unknown"
+        string mcp_server "MCP server or null"
+        string parent_command "command that started the agent, or null"
+    }
+    TYPED_COMMAND {
+        string session_id "SESSION.id"
+        string timestamp "when it was typed"
+        string name "command name, no arguments"
     }
     SESSION ||--o{ TURN : "contains"
+    SESSION ||--o{ TYPED_COMMAND : "has"
 ```
 
-Caption: Two tables only. No prompt or response text stored (R7). Date-range queries filter on `TURN.timestamp`. Attribution columns serve R2–R5. `file_size` and `file_mtime` let Refresh detect a changed file.
+Caption: Three tables. No prompt or response text stored (R7). Date-range queries filter on `TURN.timestamp`. Attribution columns serve R2–R5. `file_size` and `file_mtime` let Refresh detect a changed file.
 
 ---
 
@@ -521,8 +542,8 @@ sequenceDiagram
     participant DB as SQLite tokens.db
 
     User->>Browser: Select date range or switch tab
-    Browser->>FastAPI: GET /api/summary?start=2026-11-01&end=2026-11-29
-    FastAPI->>DB: SELECT SUM(tokens) WHERE timestamp BETWEEN ? AND ?
+    Browser->>FastAPI: GET /api/summary?start=2026-10-31T17:00:00.000Z&end=2026-11-29T17:00:00.000Z
+    FastAPI->>DB: SELECT SUM(tokens) WHERE timestamp >= ? AND timestamp < ?
     DB-->>FastAPI: aggregated rows
     FastAPI-->>Browser: JSON {total, rows}
     Browser->>Browser: render TokenCards + DistributionChart + TokenTable
@@ -538,7 +559,7 @@ sequenceDiagram
 │  ┌─────────────────────────┐   ┌───────────────────────┐ │
 │  │ Browser                 │   │ uvicorn               │ │
 │  │ http://localhost:8000   │◄─►│ FastAPI :8000         │ │
-│  │ (React SPA from dist/)  │   │ CORS: localhost only  │ │
+│  │ (React SPA from dist/)  │   │ Host: local names only│ │
 │  └─────────────────────────┘   └──────────┬────────────┘ │
 │                                           │              │
 │                               ┌───────────▼────────────┐ │
