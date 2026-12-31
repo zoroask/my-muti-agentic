@@ -66,7 +66,13 @@ def search_cards(con, args) -> list[dict]:
             params += [kind, f"{v}%"]
     rank_sql = "0"
     if args.query:
-        if has_fts(con):
+        no = args.query.strip().upper()
+        if common.CARD_NO.fullmatch(no):  # the text index does not hold card numbers
+            where.append("c.no = ?")
+            params.append(no)
+        elif has_fts(con):
+            if not fts_query(args.query):  # only punctuation: nothing to look for
+                return []
             where.append("c.no IN (SELECT no FROM cards_fts WHERE cards_fts MATCH ?)")
             params.append(fts_query(args.query))
         else:
@@ -84,6 +90,8 @@ def search_cards(con, args) -> list[dict]:
 
 def search_rules(con, text: str, limit: int) -> list[dict]:
     if has_fts(con):
+        if not fts_query(text):
+            return []
         sql = "SELECT c.id, c.heading, c.as_of, snippet(chunks_fts, 2, '[', ']', ' ... ', 18) AS snip, bm25(chunks_fts) AS score " \
               "FROM chunks_fts JOIN chunks c ON c.id = chunks_fts.id WHERE chunks_fts MATCH ? ORDER BY score LIMIT ?"
         return [dict(r) for r in con.execute(sql, (fts_query(text).replace(" ", " OR "), limit))]

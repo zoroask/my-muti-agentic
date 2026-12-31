@@ -21,7 +21,6 @@ Theory and limits: knowledge/gundam-gcg/deck-math.md
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import random
 import sys
@@ -254,29 +253,32 @@ def summarize(games: list[dict], turns: int) -> dict:
 # ---------- log + meta loaders ----------
 
 def matchup_rates(log_path: Path, deck_name: str | None) -> dict[str, dict]:
+    from log_stats import load_rows  # one reader, so both tools count the same games
     if not log_path.exists():
         return {}
     agg: dict[str, list[int]] = {}
-    with log_path.open(encoding="utf-8", newline="") as fh:
-        for r in csv.DictReader(fh):
-            if deck_name and (r.get("my_deck") or "").strip().lower() != deck_name.lower():
-                continue
-            key = (r.get("opp_deck") or "").strip().lower()
-            w = agg.setdefault(key, [0, 0])
-            w[1] += 1
-            w[0] += 1 if (r.get("result") or "").strip().upper() == "W" else 0
+    rows, warnings = load_rows(log_path)
+    if warnings:
+        print(f"[!] {len(warnings)} log problem(s); run log_stats.py to see them", file=sys.stderr)
+    for r in rows:
+        if deck_name and r["my_deck"].casefold() != deck_name.strip().casefold():
+            continue
+        w = agg.setdefault(r["opp_deck"].lower(), [0, 0])
+        w[1] += 1
+        w[0] += r["result"] == "W"
     return {k: {"wins": w, "games": n, "p_game": beta_smooth(w, n)} for k, (w, n) in agg.items()}
 
 
-def meta_shares(cards: dict, since: str | None) -> tuple[dict[str, float], int]:
+def meta_shares(cards: dict, since: str | None) -> tuple[dict[str, float], int, list[str]]:
     from archetypes import group
-    from card_usage import load_decklists
+    from card_usage import load_decklists, quality_notes
     decks = load_decklists(cards, since, "tournament")
-    return {g["archetype"]: g["share"] for g in group(decks, cards)}, len(decks)
+    return ({g["archetype"]: g["share"] for g in group(decks, cards)}, len(decks),
+            quality_notes(decks, common.load_format()))
 
 
 def meta_block(cards: dict, since: str | None, deck_name: str | None, log_path: Path | None = None) -> dict:
-    shares, n_lists = meta_shares(cards, since)
+    shares, n_lists, notes = meta_shares(cards, since)
     rates = matchup_rates(log_path or common.LOG_CSV, deck_name)
     p_game, games = {}, {}
     for a in shares:
@@ -288,7 +290,7 @@ def meta_block(cards: dict, since: str | None, deck_name: str | None, log_path: 
     rows = [{"archetype": a.replace("|", "/"), "share": round(s, 3), "games": games.get(a, 0),
              "p_game": round(p_game.get(a, 0.5), 3), "p_match_bo3": round(bo3(p_game.get(a, 0.5)), 3)}
             for a, s in sorted(shares.items(), key=lambda kv: -kv[1])]
-    return {"decklists": n_lists, "logged_games": sum(r["games"] for r in rates.values()),
+    return {"decklists": n_lists, "since": since, "notes": notes, "logged_games": sum(r["games"] for r in rates.values()),
             "matched_archetypes": len(p_game), "ev_match_win": round(meta_ev(shares, p_game), 3), "rows": rows}
 
 
@@ -317,7 +319,7 @@ def main() -> int:
     ap.add_argument("--joint", help="groups 'A+B:1,C:1' that must all be seen (multivariate hypergeometric)")
     ap.add_argument("--by", type=int, default=4, help="turn for --joint")
     ap.add_argument("--deck-name", help="my_deck value in logs/match-log.csv for matchup win rates")
-    ap.add_argument("--since", help="meta decklists from this date (default: all collected)")
+    ap.add_argument("--since", help="meta decklists from this date (default: format.json stale_before)")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
     path = Path(args.deck)
@@ -325,7 +327,7 @@ def main() -> int:
         print(f"No such file: {path}", file=sys.stderr)
         return 2
     cards, fmt = common.load_cards(), common.load_format()
-    deck = common.parse_decklist(path.read_text(encoding="utf-8"), cards)
+    deck = common.read_deck(path, cards)
     main_deck, on_play = deck["main"], not args.second
     size, res_size = fmt["deck"]["main_size"], fmt["deck"]["resource_size"]
     if sum(main_deck.values()) != size:
@@ -335,13 +337,17 @@ def main() -> int:
            "curve_exact": unit_on_curve(main_deck, cards, size, args.turns, on_play, args.skip_first_draw, res_size)}
     if args.joint:
         groups = parse_joint(args.joint)
+        listed = [no for g, _ in groups for no in g]
+        if len(listed) != len(set(listed)):
+            print("--joint: a card may appear only once; for two copies of A use 'A:2'", file=sys.stderr)
+            return 2
         seen = cards_seen(args.by, on_play, args.skip_first_draw)
         spec = [(sum(main_deck.get(no, 0) for no in g), need) for g, need in groups]
         out["joint"] = {"groups": [{"cards": "+".join(g), "copies": c, "min": need} for (g, need), (c, _) in zip(groups, spec)],
                         "by_turn": args.by, "seen": seen, "p": round(p_joint(size, spec, seen), 4)}
     games = simulate(main_deck, cards, args.turns, args.sims, args.seed, on_play, args.skip_first_draw, args.keep_lv, res_size)
     out["goldfish"] = {"sims": args.sims, "seed": args.seed, "keep_lv": args.keep_lv, **summarize(games, args.turns)}
-    out["meta"] = meta_block(cards, args.since, args.deck_name)
+    out["meta"] = meta_block(cards, args.since or fmt.get("stale_before"), args.deck_name)
     if args.json:
         print(json.dumps(out, indent=2, ensure_ascii=False))
         return 0
@@ -359,8 +365,10 @@ def main() -> int:
     rows = [{**r, "p_played_ci": f"{r['p_played_ci'][0]:.2f}-{r['p_played_ci'][1]:.2f}"} for r in gf["per_turn"]]
     print(common.table(rows, ["turn", "p_played", "p_played_ci", "p_dead", "spend_eff", "units_on_field", "p_link_by"]))
     m = out["meta"]
-    print(f"\nMeta-weighted BO3 match win: {m['ev_match_win']:.1%} | {m['decklists']} tournament lists, "
+    print(f"\nMeta-weighted BO3 match win: {m['ev_match_win']:.1%} | {m['decklists']} tournament lists since {m['since'] or 'the start'}, "
           f"{m['logged_games']} logged games, {m['matched_archetypes']} archetypes with log data (the rest count as 50%)")
+    for note in m["notes"]:
+        print(note)
     print(common.table(m["rows"][:8], ["archetype", "share", "games", "p_game", "p_match_bo3"]))
     print("\nGoldfish measures consistency only (no opponent, no card effects). Matchup strength comes from your log.")
     return 0

@@ -30,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import archetypes  # noqa: E402
 import common  # noqa: E402
 import deck_math  # noqa: E402
-from card_usage import iter_decklists  # noqa: E402
+from card_usage import load_decklists  # noqa: E402
 
 MAX_TURNS = 30
 HAND_LIMIT = 10
@@ -322,10 +322,7 @@ class Game:
                     effect(self, i, no, "main")
                     if "Special Move" in (c.get("traits") or []):
                         P.special_turn = self.turn
-                    if no in P.hand or no in P.trash:
-                        pass
-                    else:
-                        P.trash.append(no)
+                    P.trash.append(no)
                     effect(self, i, no, "after_main")
                     acted = True
                     break
@@ -753,16 +750,14 @@ def opponent_pools(cards: dict, prefixes: list[str] | None, since: str, top: int
     """{archetype: {"share": float, "decks": [list of card nos]}} from tournament decklists since `since`."""
     groups: dict[str, list[list[str]]] = {}
     total = 0
-    for d in iter_decklists():
-        m = d["meta"]
-        if m.get("kind", "tournament") != "tournament" or (m.get("date") or "") < since:
-            continue
-        if sum(d["main"].values()) != 50 or any(no not in cards for no in d["main"]):
+    for d in load_decklists(cards, since, "tournament"):  # same lists and duplicate rule as the meta tools
+        if any(no not in cards for no in d["main"]):
             continue
         total += 1
         groups.setdefault(archetypes.signature(d, cards), []).append(expand(d["main"]))
     if prefixes:
-        keep = {k: v for k, v in groups.items() if any(k.startswith(p) for p in prefixes)}
+        wanted = [p.replace("|", "/") for p in prefixes]  # tables print "|" as "/"
+        keep = {k: v for k, v in groups.items() if any(k.replace("|", "/").startswith(p) for p in wanted)}
     else:
         keep = dict(sorted(groups.items(), key=lambda kv: -len(kv[1]))[:top])
     return {k: {"share": len(v) / total if total else 0.0, "decks": v} for k, v in keep.items()}
@@ -821,7 +816,13 @@ def main() -> int:
         print(f"No such file: {path}", file=sys.stderr)
         return 2
     cards, fmt = common.load_cards(), common.load_format()
-    deck = common.parse_decklist(path.read_text(encoding="utf-8"), cards)
+    deck = common.read_deck(path, cards)
+    size, have = fmt["deck"]["main_size"], sum(deck["main"].values())
+    unknown = sorted(no for no in deck["main"] if no not in cards) + deck["unknown"]
+    if have != size or unknown:
+        print(f"Cannot simulate: {have} main cards (need {size})"
+              + (f"; unknown: {', '.join(x.strip() for x in unknown)}" if unknown else "") + ". Run deck_check.py first.", file=sys.stderr)
+        return 2
     since = args.since or fmt.get("latest_set", {}).get("release") or fmt.get("stale_before", "")
     pools = opponent_pools(cards, args.vs, since, args.top)
     if not pools:

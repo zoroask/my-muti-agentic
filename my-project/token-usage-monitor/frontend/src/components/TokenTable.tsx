@@ -33,7 +33,7 @@ export default function TokenTable({ rows, loading, error }: TokenTableProps) {
                 {Array.from({ length: 5 }).map((_, j) => (
                   <td key={j} className="px-4 py-2.5">
                     <div
-                      className={`h-4 bg-surface-raised animate-pulse rounded ${j === 0 ? 'w-32' : 'w-20 ml-auto'}`}
+                      className={`h-4 bg-surface-raised animate-pulse motion-reduce:animate-none rounded ${j === 0 ? 'w-32' : 'w-20 ml-auto'}`}
                       aria-hidden="true"
                     />
                   </td>

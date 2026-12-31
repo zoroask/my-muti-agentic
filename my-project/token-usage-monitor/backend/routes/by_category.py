@@ -1,91 +1,56 @@
 """
-GET /api/by-agent
-GET /api/by-skill
-GET /api/by-command
-Each returns the same shape as /api/summary, rows filtered to the named attribution category.
+GET /api/by-agent, /api/by-skill, /api/by-command, /api/by-mcp, /api/by-model
+Each returns the same shape as /api/summary with cost_usd null.
+/api/by-command?include_agents=true adds the agents each command started.
 """
 from typing import Optional
 
 from fastapi import APIRouter
-from pydantic import BaseModel
 
-from db import query_by_category
+from db import (
+    query_by_category,
+    query_by_mcp,
+    query_by_model,
+    query_commands_with_agents,
+)
+from routes.models import SummaryResponse, build_response, parse_bounds
 
 router = APIRouter()
 
 
-class DateRange(BaseModel):
-    start: Optional[str]
-    end: Optional[str]
-
-
-class TokenTotals(BaseModel):
-    input: int
-    output: int
-    cache_read: int
-    cache_write: int
-
-
-class SummaryRow(BaseModel):
-    category: str
-    name: str
-    input: int
-    output: int
-    cache_read: int
-    cache_write: int
-
-
-class SummaryResponse(BaseModel):
-    date_range: DateRange
-    total: TokenTotals
-    rows: list[SummaryRow]
-
-
-def _build_response(category: str, start: Optional[str], end: Optional[str]) -> SummaryResponse:
-    rows_raw = query_by_category(category, start, end)
-    rows = [
-        SummaryRow(
-            category=r.get("category", category),
-            name=r.get("name", "unknown"),
-            input=r.get("input", 0),
-            output=r.get("output", 0),
-            cache_read=r.get("cache_read", 0),
-            cache_write=r.get("cache_write", 0),
-        )
-        for r in rows_raw
-    ]
-    total = TokenTotals(
-        input=sum(r.input for r in rows),
-        output=sum(r.output for r in rows),
-        cache_read=sum(r.cache_read for r in rows),
-        cache_write=sum(r.cache_write for r in rows),
-    )
-    return SummaryResponse(
-        date_range=DateRange(start=start, end=end),
-        total=total,
-        rows=rows,
-    )
-
-
 @router.get("/api/by-agent", response_model=SummaryResponse)
-async def by_agent(
-    start: Optional[str] = None,
-    end: Optional[str] = None,
-) -> SummaryResponse:
-    return _build_response("agent", start, end)
+def by_agent(start: Optional[str] = None, end: Optional[str] = None) -> SummaryResponse:
+    low, high = parse_bounds(start, end)
+    return build_response(query_by_category("agent", low, high), start, end)
 
 
 @router.get("/api/by-skill", response_model=SummaryResponse)
-async def by_skill(
-    start: Optional[str] = None,
-    end: Optional[str] = None,
-) -> SummaryResponse:
-    return _build_response("skill", start, end)
+def by_skill(start: Optional[str] = None, end: Optional[str] = None) -> SummaryResponse:
+    low, high = parse_bounds(start, end)
+    return build_response(query_by_category("skill", low, high), start, end)
 
 
 @router.get("/api/by-command", response_model=SummaryResponse)
-async def by_command(
+def by_command(
     start: Optional[str] = None,
     end: Optional[str] = None,
+    include_agents: bool = False,
 ) -> SummaryResponse:
-    return _build_response("command", start, end)
+    low, high = parse_bounds(start, end)
+    if include_agents:
+        rows = query_commands_with_agents(low, high)
+    else:
+        rows = query_by_category("command", low, high)
+    return build_response(rows, start, end)
+
+
+@router.get("/api/by-mcp", response_model=SummaryResponse)
+def by_mcp(start: Optional[str] = None, end: Optional[str] = None) -> SummaryResponse:
+    low, high = parse_bounds(start, end)
+    return build_response(query_by_mcp(low, high), start, end)
+
+
+@router.get("/api/by-model", response_model=SummaryResponse)
+def by_model(start: Optional[str] = None, end: Optional[str] = None) -> SummaryResponse:
+    low, high = parse_bounds(start, end)
+    return build_response(query_by_model(low, high), start, end)

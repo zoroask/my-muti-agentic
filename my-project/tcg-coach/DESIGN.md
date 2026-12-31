@@ -194,14 +194,16 @@ Goal: the agent cluster is verified and hardened as the primary system; every wo
 | ID | Item | Serves | Owner | Depends on | Output | Done check | Est (d) | Start | End | Critical | Status |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | S1-S12 | Phase 1: tools, knowledge base, agent cluster | R1-R14 | Python Automation Lead / User | — | tools/, .claude/ agents | Scripts run; rebuild_all.py exits 0 | — | 2026-08-03 | 2026-10-12 | — | [x] |
-| A1 | Verify TCG Lead routing | R8, R13 | User | S1-S12 | Agent file if fixed | Routing rows reach the right specialist | 1 | 2026-11-03 | 2026-11-03 | Yes | [ ] |
-| A2 | Verify Deck Analyst workflow | R1 R2 R3 R4 R9 R11 | User | A1 | Verified or updated agent | Scripts give correct output; analysis_schema rejects effect text | 2 | 2026-11-04 | 2026-11-05 | Yes | [ ] |
-| A3 | Verify Meta Coach workflow | R5 R6 R14 | User | A1 | Verified or updated agent | Flags correct; matchup plan cites script data | 2 | 2026-11-06 | 2026-11-07 | Yes | [ ] |
-| A4 | Verify Practice Coach workflow | R7 | User | A1 | Verified or updated agent | "too few to conclude" rule holds; misplays grouped | 1 | 2026-11-10 | 2026-11-10 | Yes | [ ] |
-| A5 | Write-gate audit of all four agents | R13 | User | A2 A3 A4 | Agent files if fixed | No agent writes without "yes" | 1 | 2026-11-11 | 2026-11-11 | Yes | [ ] |
-| A6 | Skill check: gundam-gcg-rag maps workflows to scripts | Skills | User | A2 | Updated SKILL.md if needed | Every workflow names a real script | 1 | 2026-11-11 | 2026-11-11 | No | [ ] |
-| A7 | End-to-end event-prep test | All R | User | A5 A6 | Pass/fail notes | All agents correct; gate and R14 flags tested | 2 | 2026-11-12 | 2026-11-13 | Yes | [ ] |
+| A1 | Verify TCG Lead routing | R8, R13 | User | S1-S12 | Agent file if fixed | Routing rows reach the right specialist | 1 | 2026-11-03 | 2026-11-03 | Yes | [~] |
+| A2 | Verify Deck Analyst workflow | R1 R2 R3 R4 R9 R11 | User | A1 | Verified or updated agent | Scripts give correct output; analysis_schema rejects effect text | 2 | 2026-11-04 | 2026-11-05 | Yes | [~] |
+| A3 | Verify Meta Coach workflow | R5 R6 R14 | User | A1 | Verified or updated agent | Flags correct; matchup plan cites script data | 2 | 2026-11-06 | 2026-11-07 | Yes | [~] |
+| A4 | Verify Practice Coach workflow | R7 | User | A1 | Verified or updated agent | "too few to conclude" rule holds; misplays grouped | 1 | 2026-11-10 | 2026-11-10 | Yes | [~] |
+| A5 | Write-gate audit of all four agents | R13 | User | A2 A3 A4 | Agent files if fixed | No agent writes without "yes" | 1 | 2026-11-11 | 2026-11-11 | Yes | [~] |
+| A6 | Skill check: gundam-gcg-rag maps workflows to scripts | Skills | User | A2 | Updated SKILL.md if needed | Every workflow names a real script | 1 | 2026-11-11 | 2026-11-11 | No | [~] |
+| A7 | End-to-end event-prep test | All R | User | A5 A6 | Pass/fail notes | All agents correct; gate and R14 flags tested | 2 | 2026-11-12 | 2026-11-13 | Yes | [~] |
 | A8 | Post-GD07 data refresh | R5 R10 R14 | User | A7 | Updated cards.json, tcg.db, card-usage.json | rebuild_all.py exits 0 | 2 | 2027-01-13 | 2027-01-15 | No | [ ] |
+
+**A1-A7 status, 2026-12-31:** `[~]` = passed in a test copy; the defects found were fixed and have regression tests. The agent runs (A1-A7) used synthetic cards, decks and log. The scripts of A2 and A3 were then also run on 1,318 live cards and 50 new TopDecks HQ lists. Still to do on the user's PC before `[x]`: run `install.bat` (copies `claude-config/` into `.claude/`), run `collect_meta.py --source egman` (the site refused the test machine with HTTP 403), and one agent session with the real deck and log.
 
 ---
 
@@ -285,7 +287,7 @@ TCG Lead merges findings, runs make_plan.py preview
 
 Card search (R1, R14):
 ```
-User -> TCG Lead -> Deck Analyst -> search.py --color Blue --keyword Blocker --max_cost 3
+User -> TCG Lead -> Deck Analyst -> search.py --color Blue --keyword Blocker --max-cost 3
      <- two-section list; each card: No., Name, Meta%, Analysis, Ban
      <- "Source: TopDecks HQ + Egman, since 2026-09-25" (R14)
 ```

@@ -1,7 +1,7 @@
-export type TabId = 'overview' | 'by-agent' | 'by-skill' | 'by-command'
+export type TabId = 'overview' | 'by-agent' | 'by-skill' | 'by-command' | 'by-mcp' | 'by-model'
 
 export interface TokenRow {
-  category: 'agent' | 'skill' | 'command' | 'main_session'
+  category: 'agent' | 'skill' | 'command' | 'main_session' | 'mcp' | 'model'
   name: string
   input: number
   output: number
@@ -21,10 +21,11 @@ export interface SummaryResponse {
     cache_write: number
   }
   rows: TokenRow[]
+  cost_usd: number | null
 }
 
 export interface RefreshResponse {
-  status: 'ok' | 'partial'
+  status: 'ok' | 'partial' | 'busy'
   sessions_scanned: number
   errors: Array<{
     file: string

@@ -1,7 +1,7 @@
 """Meta table with sample sizes and staleness flags (deterministic, no LLM).
 
 Usage:  python tools/meta_table.py [--since YYYY-MM-DD] [--kind tournament] [--top 8]
-A group whose latest decklist is older than format.json "stale_before" is flagged STALE.
+A group with decklists older than format.json "stale_before" is flagged STALE (all of them) or PART STALE (n/total).
 "official-featured" decks are showcase lists from the official site, NOT tournament results;
 the table says so, and the coach must not present them as meta share.
 """
@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
 from archetypes import group  # noqa: E402
-from card_usage import LOW_CONFIDENCE_DECKS, load_decklists  # noqa: E402
+from card_usage import load_decklists, quality_notes  # noqa: E402
 
 
 def main() -> int:
@@ -30,16 +30,16 @@ def main() -> int:
     stale_before = fmt.get("stale_before", "")
     kinds = {d["meta"].get("kind", "?") for d in decks}
     print(f"Decklists: {len(decks)} | kinds: {', '.join(sorted(kinds)) or '-'} | stale before: {stale_before}")
-    if len(decks) < LOW_CONFIDENCE_DECKS:
-        print(f"LOW CONFIDENCE: under {LOW_CONFIDENCE_DECKS} decklists")
-    if kinds == {"official-featured"}:
-        print("NOTE: only official featured decks - these show what the publisher highlights, not what wins.")
+    for note in quality_notes(decks, fmt):
+        print(note)
     rows = []
     for g in groups[: args.top]:
+        old = sum(x < stale_before for x in g["dates"])
+        flag = "" if not old else "STALE" if old == g["decks"] else f"PART STALE ({old}/{g['decks']})"
         rows.append({"archetype": g["archetype"], "aka (source names)": "; ".join(g["names"]), "decks": g["decks"], "share": f"{100 * g['share']:.0f}%",
                      "latest": g["latest"], "kinds": ",".join(g["kinds"]),
-                     "flag": "STALE" if g["latest"] and g["latest"] < stale_before else ""})
-    print(common.table(rows, ["archetype", "decks", "share", "latest", "flag", "aka (source names)"]))
+                     "flag": flag})
+    print(common.table(rows, ["archetype", "decks", "share", "latest", "kinds", "flag", "aka (source names)"]))
     return 0
 
 
