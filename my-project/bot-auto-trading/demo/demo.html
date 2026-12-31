@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DEMO – Bot Auto Trading</title>
+<style>
+:root{--bg:#12141C;--sf:#1C1F2B;--rs:#262A3A;--tx:#ECEEF5;--mu:#A9AEC1;--ac:#7AA2F7;--ok:#5FD39A;--wa:#F2C14E;--da:#FF7A85;--on:#0E1020;--ln:#3A3F54}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.6 "Noto Sans Thai","Leelawadee UI",Tahoma,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,p,dl,dd,ul{margin:0}h1{font-size:24px;line-height:1.4}h2{font-size:18px}h3{font-size:15px}
+button,input,select{font:inherit;color:inherit;min-height:44px;border-radius:8px}
+button{background:var(--rs);border:1px solid var(--ln);padding:8px 16px;cursor:pointer;transition:background .15s}
+button:hover:not(:disabled){background:#323750}button:disabled{opacity:.55;cursor:not-allowed}
+.pri{background:var(--ac);color:var(--on);border-color:var(--ac);font-weight:600}.pri:hover:not(:disabled){background:#93b4fa}
+.dan{background:var(--da);color:var(--on);border-color:var(--da);font-weight:700}.dan:hover:not(:disabled){background:#ff959e}
+input,select{background:var(--bg);border:1px solid #6b7190;padding:8px 12px;width:100%}
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.demo{background:var(--wa);color:var(--on);text-align:center;padding:4px 12px;font-weight:600;font-size:13px}
+#tools{max-width:1160px;margin:12px auto 0;padding:0 16px}
+#tools details{border:1px dashed var(--wa);border-radius:14px;padding:4px 16px}
+#tools summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--wa);font-weight:600}
+#tools .row{padding-bottom:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#TopBar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--ln);margin-top:12px}
+#TopBar>div{max-width:1160px;margin:auto;padding:8px 16px;display:flex;align-items:center;gap:12px}
+#ModeBadge{display:flex;align-items:center;gap:8px;border:2px solid var(--ok);color:var(--ok);border-radius:99px;padding:4px 12px;font-weight:700;white-space:nowrap}
+#ModeBadge.real{border-color:var(--da);color:var(--da)}
+nav{display:flex;gap:4px;flex:1}
+nav button{display:flex;align-items:center;gap:8px;background:none;border-color:transparent}
+nav button[aria-current]{background:var(--rs);color:var(--ac);font-weight:600}
+#EmergencyStopButton{display:flex;align-items:center;gap:8px;white-space:nowrap}
+main{max-width:1160px;margin:auto;padding:16px 16px 32px}main:focus{outline:none}
+.card{background:var(--sf);border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.35);padding:16px}
+.card>h2{margin-bottom:8px}.stack>*+*{margin-top:16px}
+#StatusBanner{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;border-left:6px solid var(--ok)}
+#StatusBanner.w{border-color:var(--wa)}#StatusBanner.d{border-color:var(--da)}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:16px;margin-top:16px}
+.s2{grid-column:span 2}.s4{grid-column:span 4}.s6{grid-column:span 6}
+.big{font-size:32px;font-weight:700;line-height:1.3}.mu{color:var(--mu)}.sm{font-size:13px}
+.ok{color:var(--ok)}.wa{color:var(--wa)}.da{color:var(--da)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px}dt{color:var(--mu)}dd{text-align:right}
+.bar{height:10px;border-radius:9px;background:var(--rs);overflow:hidden;margin:4px 0 12px}.bar i{display:block;height:100%;background:var(--ok)}
+.bar i.w{background:var(--wa)}.bar i.d{background:var(--da)}
+.gates{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;padding:0;list-style:none}.gates li{background:var(--rs);border-radius:8px;padding:12px}
+.chart{width:100%;height:auto;display:block}.chart text{fill:var(--mu);font-size:13px}
+table{width:100%;border-collapse:collapse}th,td{padding:8px;text-align:right;border-bottom:1px solid var(--ln)}th{color:var(--mu);font-size:13px;font-weight:500}
+th:first-child,td:first-child,.l{text-align:left!important}
+[role=tablist]{display:flex;gap:8px;flex-wrap:wrap}[role=tab][aria-selected=true]{background:var(--ac);color:var(--on);font-weight:600}
+.lock{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--ln)}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}.kp div{background:var(--rs);border-radius:8px;padding:12px}.kp b{display:block;font-size:18px}
+dialog{background:var(--sf);color:var(--tx);border:1px solid var(--ln);border-radius:14px;max-width:560px;width:calc(100% - 32px);padding:24px;max-height:88vh;overflow:auto}
+dialog::backdrop{background:rgba(5,6,10,.72)}dialog .row{justify-content:flex-end;margin-top:16px}dialog h2{margin-bottom:8px}
+#Toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--tx);color:var(--on);padding:12px 20px;border-radius:14px;width:max-content;max-width:calc(100% - 32px);z-index:9;box-shadow:0 4px 16px rgba(0,0,0,.35)}#Toast:empty{display:none}
+#LoginForm{max-width:400px;margin:48px auto}label{display:block}
+.f2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+[hidden]{display:none!important}
+@media(max-width:860px){
+ nav{position:fixed;left:0;right:0;bottom:0;background:var(--sf);border-top:1px solid var(--ln);padding:4px;z-index:6}
+ nav button{flex:1;flex-direction:column;gap:0;padding:4px;font-size:13px}
+ #TopBar>div{justify-content:space-between}main{padding-bottom:104px}#Toast{bottom:84px}
+ .grid>*{grid-column:1/-1}.gates{grid-template-columns:1fr 1fr}
+ #LossLimitCard{order:1}#OpenTradeCard{order:2}#StatusCard{order:3}#ScoreCard{order:4}#GateProgressCard{order:5}#PriceChart{order:6}
+ table.r thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ table.r tr{display:block;background:var(--rs);border-radius:8px;padding:8px 12px;margin-bottom:12px}
+ table.r td{display:flex;justify-content:space-between;align-items:center;gap:16px;border:0;padding:4px 0;text-align:right!important}
+ table.r td::before{content:attr(data-l);color:var(--mu);flex:none}
+ table.r select,table.r input{max-width:170px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="demo" role="note">DEMO — sample data, not the real system · ตัวเลขทั้งหมดสมมติ ไม่ใช่บอตจริง</div>
+<div id="tools"><details><summary>เครื่องมือเดโม: ลองจำลองเหตุการณ์</summary><div class="row">
+<button data-a="next">ผ่านไป 1 วันเทรด</button><button data-a="gap">ราคากระโดดสวนทาง $95</button><button data-a="mt5">MT5 หลุด / ต่อใหม่</button><button data-a="restart">เปิดบอตใหม่</button><button data-a="unlock">สมมติว่าผ่านด่านเงินจริง</button><button data-a="login">ดูหน้าเข้าสู่ระบบ</button><button data-a="cover">เดโมนี้แสดงอะไรบ้าง</button><button data-a="reset">เริ่มเดโมใหม่</button>
+</div></details></div>
+<header id="TopBar"><div><span id="ModeBadge"></span><nav aria-label="เมนูหลัก"></nav><button id="EmergencyStopButton" class="dan" data-a="stop"></button></div></header>
+<main id="main" tabindex="-1"></main>
+<dialog id="ConfirmDialog" aria-labelledby="dt"></dialog>
+<div id="Toast" role="status" aria-live="polite"></div>
+<script>
+const cw=()=>innerWidth>860?750:340,$=s=>document.querySelector(s),R=34,OZ$=x=>x.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2});
+const ic=p=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const I={ov:'<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',tr:'<path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4"/>',sc:'<path d="m12 14 4-4M3.34 19a10 10 0 1 1 17.32 0"/>',se:'<path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="18" r="2"/>',st:'<path d="M8 2h8l6 6v8l-6 6H8l-6-6V8zM9 9l6 6M15 9l-6 6"/>',pa:'<path d="M9 3h6M10 3v6L4 19a1.5 1.5 0 0 0 1.3 2h13.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/>',re:'<path d="M12 3 2 20h20zM12 10v4M12 17v.1"/>'};
+const NAV=[['ov','ภาพรวม'],['tr','การเทรด'],['sc','คะแนน'],['se','ตั้งค่า']];
+const VARS=[['ความแข็งของดอลลาร์',19,-1],['นโยบาย Fed และผลตอบแทนแท้จริง',19,1],['แรงซื้อขายและเงินเข้าออก ETF',15,1],['ข่าวเศรษฐกิจที่ผิดคาด',12,0],['โมเมนตัมราคา',11,1],['สงคราม การเมือง ความกลัว',11,1],['ความผันผวนและสภาพคล่อง',6,-1],['การซื้อของธนาคารกลาง',4,null],['น้ำมันและเศรษฐกิจไทย',3,0],['ผลของทองต่อเงินบาท',0,null]];
+const DELTA=[7,6,9,-4,8,11,-7,5,-46,3,9,-6,7,10,-5,6];
+let S;
+function init(){
+ const pts=[[0,4080],[38,3992],[60,3952],[62,3945],[67,3917],[69,3922],[70,3962],[72,3930],[77,3889],[86,3985],[87,3990],[92,4015],[94,4012],[95,3972],[97,3990],[102,4019],[104,4024],[109,4016],[111,4018],[112,4021],[113,4009]],px=[];
+ for(let k=0;k<pts.length-1;k++){const[a,b]=pts[k],[c,d]=pts[k+1];for(let i=a;i<c;i++)px[i]=b+(d-b)*(i-a)/(c-a)+(i===a?0:Math.sin(i*2.3)*7)}
+ px[113]=4009;
+ const t=(side,i,en,o,ex,cost,why)=>({side,i,en,o,ex,cost,why,oz:.018});
+ S={v:'ov',base:5000,tab:'h',px,mode:'paper',state:'run',reason:'',conn:true,di:0,realCap:5000,sim:false,legal:false,wait:false,auth:true,bad:0,bt:'done',runStart:62,
+ trades:[t('sell',62,3945,67,3917,1.4,'ครบวันที่ 5'),t('sell',69,3922,70,3962,1.2,'ชนจุดตัดขาดทุน'),t('sell',72,3930,77,3889,1.6,'ครบวันที่ 5'),t('buy',87,3990,92,4015,1.5,'ครบวันที่ 5'),t('buy',94,4012,95,3972,1.2,'ชนจุดตัดขาดทุน'),t('buy',97,3990,102,4019,1.5,'ครบวันที่ 5'),t('buy',104,4024,109,4016,1.5,'ครบวันที่ 5')],
+ open:{side:'buy',i:111,en:4018,oz:.018,stop:3978,day:3},vars:VARS.map(a=>({n:a[0],w:a[1],r:a[2]})),
+ ev:[[52,'info','ตรวจราคาและลิมิตปกติ'],[50,'info','เปิดซื้อ 0.018 ออนซ์ ที่ $4,018 ผ่านด่านตรวจครบ'],[50,'info','ปฏิเสธคำสั่งซ้ำของวันเดียวกัน'],[48,'info','ปิดเทรดครบวันที่ 5'],[41,'safe','ขาดการติดตาม 12 นาทีขณะมีเทรดเปิด (คอมพักหน้าจอ)'],[34,'info','ชนจุดตัดขาดทุน ปิดเทรดแล้ว']].map(e=>({d:e[0],k:e[1],t:e[2],ok:false}))};
+ S.dayEq=paperBal()+(S.px[112]-S.open.en)*S.open.oz*R;
+}
+const dir=t=>t.side==='buy'?1:-1,pnl=t=>dir(t)*(t.ex-t.en)*t.oz*R-t.cost,now=()=>S.px[S.px.length-1],day=()=>S.px.length-S.runStart;
+const paperBal=()=>5000+S.trades.reduce((a,t)=>a+pnl(t),0),opl=()=>S.open?dir(S.open)*(now()-S.open.en)*S.open.oz*R:0;
+const real=()=>S.mode==='real',eq=()=>real()?S.realCap:paperBal()+opl();
+const today=()=>real()?0:eq()-S.dayEq;
+function peak(){let b=S.base,p=b,dd=0;runTrades().forEach(t=>{b+=pnl(t);p=Math.max(p,b);dd=Math.max(dd,(p-b)/p)});p=Math.max(p,eq());return{p,dd:Math.max(dd,(p-eq())/p)}}
+const runTrades=()=>S.trades.filter(t=>t.i>=S.runStart);
+const sg=x=>(x>0?'+':x<0?'−':'')+OZ$(Math.abs(x)),cl=x=>x>0?'ok':x<0?'da':'';
+const usd=x=>'$'+x.toLocaleString('en-US',{maximumFractionDigits:0}),sd=s=>s==='buy'?'ซื้อก่อน (ขาขึ้น)':'ขายก่อน (ขาลง)';
+const log=(k,t)=>S.ev.unshift({d:day(),k,t,ok:false});
+let tt;const toast=m=>{$('#Toast').textContent=m;clearTimeout(tt);tt=setTimeout(()=>$('#Toast').textContent='',5000)};
+function gate(){const n=runTrades().length,m=day()/21,p=peak(),e=S.ev.filter(x=>x.k==='safe'&&!x.ok).length,g=runTrades().reduce((a,t)=>a+pnl(t),0);
+ return[['เวลา',`${m.toFixed(1)} / 3 เดือน`,m>=3],['เทรดที่ปิดแล้ว',`${n} / 20 ครั้ง`,n>=20],['ลดลงจากจุดสูงสุด',`${(p.dd*100).toFixed(1)}% (ต้องต่ำกว่า 10%)`,p.dd<.1],['ข้อผิดพลาดด้านความปลอดภัย',`ค้าง ${e} รายการ`,e===0],['กำไรหลังหักต้นทุน',`${sg(g)} บาท`,g>0]]}
+function score(){let a=0,w=0;S.vars.forEach(v=>{if(v.r!==null){a+=v.w*v.r;w+=v.w}});return{s:w?Math.round(a/w*100):0,w}}
+function closeT(ex,why,cost=1.4){const o=S.open;S.trades.push({side:o.side,i:o.i,en:o.en,o:S.px.length-1,ex,cost,why,oz:o.oz});S.open=null;log('info',`ปิดเทรด: ${why}`)}
+function banner(){
+ let c='',h,b='';
+ if(!S.conn){c='w';h='<b>การเชื่อมต่อ MT5 หลุด</b><br><span class="mu">ราคาเก่าเกิน 60 วินาที หยุดเปิดเทรดใหม่ และกำลังต่อใหม่</span>'}
+ else if(S.state==='rec'){c='w';h='<b>กำลังตรวจสถานะหลังเปิดบอตใหม่</b><br><span class="mu">เทียบเทรดที่เปิดอยู่กับบันทึก ก่อนส่งคำสั่งใดๆ</span>'}
+ else if(S.state==='stopping'){c='d';h='<b>กำลังหยุดและปิดเทรด…</b>'}
+ else if(S.state==='stop'){c='d';h=`<b>บอตหยุดแล้ว</b><br><span class="mu">${S.reason}</span>`;b='<button id="ResumeButton" class="pri" data-a="resume">เริ่มทำงานต่อ</button>'}
+ else if(S.wait){c='w';h='<b>รอวันเทรดถัดไป</b><br><span class="mu">ชนลิมิตของวันนี้แล้ว จะเปิดเทรดใหม่ได้ในวันถัดไป</span>'}
+ else h=`<b>บอตกำลังทำงาน</b><br><span class="mu">วันเทรดที่ ${day()} · ตัดสินใจวันละครั้งหลังแท่งราคาปิด</span>`;
+ return`<section id="StatusBanner" class="card ${c}" aria-label="สถานะบอต"><div>${h}</div>${b}</section>`}
+function line(vals,x,y){return vals.map((v,i)=>v==null?'':`${x(i).toFixed(1)},${y(v).toFixed(1)}`).filter(Boolean).join(' ')}
+function priceChart(){
+ const N=52,L=S.px.length,st=L-N,v=S.px.slice(st),ma=v.map((_,k)=>{const e=st+k+1;return S.px.slice(e-50,e).reduce((a,b)=>a+b,0)/50}),all=[...v,...ma,...(S.open&&!real()?[S.open.stop]:[])],lo=Math.min(...all)-8,hi=Math.max(...all)+8,W=cw(),x=i=>52+i*((W-60)/(N-1)),y=p=>12+(hi-p)/(hi-lo)*206;
+ let m='';S.trades.concat(S.open?[S.open]:[]).forEach(t=>{const a=t.i-st;if(a>=0){const u=t.side==='buy',X=x(a),Y=y(t.en);m+=`<path d="M${X-6} ${Y+(u?14:-14)}h12l-6 ${u?-10:10}z" fill="${u?'#5FD39A':'#F2C14E'}"/>`}if(t.o!=null&&t.o-st>=0)m+=`<circle cx="${x(t.o-st)}" cy="${y(t.ex)}" r="4" fill="#12141C" stroke="#ECEEF5" stroke-width="2"/>`});
+ const g=[0,1,2,3].map(k=>{const p=lo+(hi-lo)*(k+.5)/4;return`<line x1="52" x2="${W-8}" y1="${y(p)}" y2="${y(p)}" stroke="#2f3447"/><text x="0" y="${y(p)+4}">${Math.round(p).toLocaleString('en-US')}</text>`}).join('');
+ const sl=S.open&&!real()?`<line x1="52" x2="${W-8}" y1="${y(S.open.stop)}" y2="${y(S.open.stop)}" stroke="#FF7A85" stroke-dasharray="6 5" stroke-width="2"/>`:'';
+ return`<section id="PriceChart" class="card s4"><h2>ราคา XAU/USD</h2><p class="mu sm">ล่าสุด ${usd(now())} · ${now()>ma[N-1]?'สูงกว่า':'ต่ำกว่า'}ค่าเฉลี่ย 50 วัน (${usd(ma[N-1])})</p><svg class="chart" viewBox="0 0 ${W} 230" role="img" aria-label="กราฟราคาทอง ${N} วันเทรดล่าสุด พร้อมจุดเข้าและออก">${g}${sl}<polyline points="${line(ma,x,y)}" fill="none" stroke="#A9AEC1" stroke-width="2" stroke-dasharray="3 5"/><polyline points="${line(v,x,y)}" fill="none" stroke="#7AA2F7" stroke-width="2.5" stroke-linejoin="round"/>${m}</svg><p class="mu sm">เส้นฟ้า: ราคาปิด · เส้นจุดเทา: ค่าเฉลี่ย 50 วัน · ▲ ซื้อก่อน ▼ ขายก่อน ○ จุดปิด${sl?' · เส้นประแดง: จุดตัดขาดทุน':''}</p></section>`}
+function bar(v,max){const p=Math.min(100,Math.max(0,v/max*100));return`<div class="bar" aria-hidden="true"><i class="${p>=100?'d':p>=70?'w':''}" style="width:${p}%"></i></div>`}
+function ov(){
+ const td=today(),dl=Math.max(0,-td),cap=real()?S.realCap*.01:S.dayEq*.01,pk=real()?S.realCap:peak().p,tl=Math.max(0,pk-eq()),o=real()?null:S.open,sc=score(),near=dl/cap>=1?'<b class="da">เกินลิมิตแล้ว</b>':dl/cap>=.7?'<b class="wa">ใกล้ลิมิต</b>':'<span class="ok">ยังอยู่ในลิมิต</span>';
+ return`<h1 class="v">ภาพรวม</h1>${banner()}<div class="grid">
+<section id="StatusCard" class="card s2"><h2>${real()?'เงินจริง (สมมติ)':'เงินจำลอง'}</h2><p class="big">${OZ$(eq())} <span class="sm mu">บาท</span></p><p>วันนี้ <b class="${cl(td)}">${sg(td)} บาท</b></p>${real()?'':`<p class="mu sm">เริ่มต้น 5,000 บาท</p>`}</section>
+<section id="LossLimitCard" class="card s2"><h2>ลิมิตขาดทุน</h2><p>วันนี้ ${OZ$(dl)} / ${OZ$(cap)} บาท (1%)</p>${bar(dl,cap)}<p>รวม ${OZ$(tl)} / ${OZ$(pk*.05)} บาท (5%)</p>${bar(tl,pk*.05)}<p class="sm">${near}</p></section>
+<section id="OpenTradeCard" class="card s2"><h2>เทรดที่เปิดอยู่</h2>${o?`<dl><dt>ทิศทาง</dt><dd>${sd(o.side)}</dd><dt>ขนาด</dt><dd>${o.oz} ออนซ์</dd><dt>ราคาเข้า</dt><dd>${usd(o.en)}</dd><dt>จุดตัดขาดทุน</dt><dd>${usd(o.stop)}</dd><dt>ถือมาแล้ว</dt><dd>วันที่ ${o.day} / 5</dd><dt>กำไร/ขาดทุน</dt><dd class="${cl(opl())}">${sg(opl())} บาท</dd></dl>`:'<p class="mu">ไม่มีเทรดเปิดอยู่</p>'}</section>
+${priceChart()}
+<section id="ScoreCard" class="card s2"><h2>คะแนนทอง</h2><p class="big ${cl(sc.s)}">${sc.s>0?'+':''}${sc.s}</p><p>${sc.s>15?'ปัจจัยรวมหนุนทอง':sc.s<-15?'ปัจจัยรวมกดทอง':'ปัจจัยรวมเป็นกลาง'}</p><p class="mu sm">ช่วง −100 ถึง +100 · มีข้อมูล ${sc.w}% ของน้ำหนัก<br>คะแนนมีไว้ดูเท่านั้น ไม่ได้สั่งเทรด</p></section>
+<section id="GateProgressCard" class="card s6"><h2>การทดสอบก่อนปลดล็อกเงินจริง</h2><ul class="gates">${gate().map(g=>`<li><span class="mu sm">${g[0]}</span><br><b>${g[1]}</b><br><span class="${g[2]?'ok':'wa'}">${g[2]?'✓ ผ่าน':'… ยังไม่ผ่าน'}</span></li>`).join('')}</ul></section></div>`}
+function eqChart(){let b=5000;const v=[b,...S.trades.map(t=>b+=pnl(t))],lo=Math.min(...v)-6,hi=Math.max(...v)+6,W=cw(),x=i=>60+i*((W-70)/(v.length-1)),y=p=>10+(hi-p)/(hi-lo)*130;return`<section id="EquityChart" class="card"><h2>ยอดเงินจำลองหลังปิดแต่ละเทรด</h2><p class="mu sm">จาก 5,000.00 เป็น ${OZ$(b)} บาท</p><svg class="chart" viewBox="0 0 ${W} 150" role="img" aria-label="กราฟยอดเงินจำลอง"><text x="0" y="${y(hi-6)+4}">${Math.round(hi-6).toLocaleString()}</text><text x="0" y="${y(lo+6)+4}">${Math.round(lo+6).toLocaleString()}</text><line x1="60" x2="${W-10}" y1="${y(5000)}" y2="${y(5000)}" stroke="#3A3F54"/><polyline points="${line(v,x,y)}" fill="none" stroke="#7AA2F7" stroke-width="2.5"/>${v.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p)}" r="4" fill="#7AA2F7"/>`).join('')}</svg></section>`}
+function tr(){
+ const T=[['h','ประวัติ'],['b','ทดสอบย้อนหลัง'],['e','บันทึกเหตุการณ์']];let c;
+ if(S.tab==='h')c=eqChart()+`<section class="card"><h2>เทรดที่ปิดแล้ว</h2><table id="TradeTable" class="r"><thead><tr><th>วันที่เปิด</th><th class="l">ทิศทาง</th><th>ออนซ์</th><th>เข้า</th><th>ออก</th><th>ต้นทุน</th><th>กำไร/ขาดทุน</th><th class="l">เหตุผลที่ปิด</th></tr></thead><tbody>${S.trades.slice().reverse().map(t=>`<tr><td data-l="วันที่เปิด">วันที่ ${t.i-61}</td><td class="l" data-l="ทิศทาง">${sd(t.side)}</td><td data-l="ออนซ์">${t.oz}</td><td data-l="เข้า">${usd(t.en)}</td><td data-l="ออก">${usd(t.ex)}</td><td data-l="ต้นทุน">${OZ$(t.cost)}</td><td data-l="กำไร/ขาดทุน" class="${cl(pnl(t))}">${sg(pnl(t))}</td><td class="l" data-l="เหตุผลที่ปิด">${t.why}</td></tr>`).join('')}</tbody></table></section>`;
+ if(S.tab==='b')c=`<section id="BacktestPanel" class="card stack"><div class="row" style="justify-content:space-between"><h2>ทดสอบย้อนหลัง กฎเวอร์ชัน 1</h2><button class="pri" data-a="bt" ${S.bt==='run'?'disabled':''}>${S.bt==='run'?'กำลังทดสอบ…':'ทดสอบอีกครั้ง'}</button></div>${S.bt==='run'?'<p class="mu">กำลังจำลองการเทรดกับราคาในอดีต…</p>':`<div class="kp"><div>ผลตอบแทน<b class="da">−1.8%</b></div><div>ลดลงมากสุด<b>4.6%</b></div><div>จำนวนเทรด<b>71</b></div><div>ต้นทุนรวม<b>103 บาท</b></div><div>ชนลิมิตวัน<b>2 ครั้ง</b></div><div>ลองกฎมาแล้ว<b>1 เวอร์ชัน</b></div></div><p><b class="wa">ตัวอย่างผลที่ไม่ดี:</b> ช่วง 2 ปีที่ไม่เคยใช้ทดสอบ กฎนี้ขาดทุนหลังหักต้นทุน ระบบจะแสดงตามจริง ไม่ซ่อน</p><p class="mu sm">ตัวเลขสมมติทั้งหมด กฎจริงยังไม่ได้ทดสอบ และผลย้อนหลังไม่บอกกำไรในอนาคต</p>`}</section>`;
+ if(S.tab==='e')c=`<section class="card"><h2>บันทึกเหตุการณ์</h2><table id="EventLog" class="r"><thead><tr><th>เวลา</th><th class="l">ประเภท</th><th class="l">รายละเอียด</th><th>การตรวจ</th></tr></thead><tbody>${S.ev.map((e,i)=>`<tr><td data-l="เวลา">วันที่ ${e.d}</td><td class="l" data-l="ประเภท">${e.k==='safe'?'<b class="da">ความปลอดภัย</b>':'ทั่วไป'}</td><td class="l" data-l="รายละเอียด"><span>${e.t}</span></td><td data-l="การตรวจ">${e.k!=='safe'?'–':e.ok?'<span class="ok">✓ ตรวจแล้ว</span>':`<button data-a="ack" data-i="${i}">ตรวจแล้ว</button>`}</td></tr>`).join('')}</tbody></table></section>`;
+ return`<h1 class="v">การเทรด</h1><div role="tablist" aria-label="ส่วนของการเทรด">${T.map(t=>`<button role="tab" id="t-${t[0]}" aria-controls="tp" aria-selected="${S.tab===t[0]}" tabindex="${S.tab===t[0]?0:-1}" data-a="tab" data-t="${t[0]}">${t[1]}</button>`).join('')}</div><div id="tp" role="tabpanel" aria-labelledby="t-${S.tab}" class="stack">${c}</div>`}
+function sc(){const s=score();return`<h1 class="v">คะแนน</h1><section class="card"><p>คะแนนรวม <b class="${cl(s.s)}" style="font-size:24px">${s.s>0?'+':''}${s.s}</b> · มีข้อมูล ${s.w}% ของน้ำหนัก</p><p class="mu sm">น้ำหนักเป็นค่าประมาณ ยังไม่ได้วัดจากข้อมูลจริง และคะแนนไม่ได้สั่งเทรด</p></section>
+<form id="WeightForm" class="card" novalidate><h2>ตัวแปร 10 ตัว</h2><table id="ScoreTable" class="r"><thead><tr><th>ตัวแปร</th><th class="l">ผลต่อทองวันนี้</th><th>น้ำหนัก (%)</th></tr></thead><tbody>${S.vars.map((v,i)=>`<tr><td data-l="ตัวแปร">${v.n}</td><td class="l" data-l="ผลต่อทองวันนี้"><select data-r="${i}" aria-label="ผลของ ${v.n}">${[['1','หนุนทอง (+1)'],['0','เป็นกลาง (0)'],['-1','กดทอง (−1)'],['','ไม่มีข้อมูล']].map(o=>`<option value="${o[0]}" ${String(v.r??'')===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></td><td data-l="น้ำหนัก (%)"><input type="number" min="0" max="100" data-w="${i}" value="${v.w}" aria-label="น้ำหนักของ ${v.n}" aria-describedby="we" style="max-width:110px"></td></tr>`).join('')}</tbody></table><p id="we" role="alert" style="margin:12px 0"></p><button class="pri">บันทึก</button></form>`}
+function se(){
+ const g=gate(),gp=S.sim||g.every(x=>x[2]),cp=S.realCap>=272000,all=gp&&cp&&S.legal,L=(ok,t,d,b='')=>`<div class="lock"><div><b class="${ok?'ok':'wa'}">${ok?'✓ ผ่าน':'🔒 ยังไม่ผ่าน'}</b> ${t}<br><span class="mu sm">${d}</span></div>${b}</div>`;
+ return`<h1 class="v">ตั้งค่า</h1><section id="RealModePanel" class="card"><h2>เงินจริง: ${real()?'<span class="da">เปิดอยู่ (สมมติ)</span>':'ล็อกอยู่'}</h2>
+${L(gp,'ผลเงินจำลองผ่านเกณฑ์',S.sim?'สมมติว่าผ่านแล้ว':`ผ่าน ${g.filter(x=>x[2]).length} จาก 5 ข้อ`)}
+${L(cp,'เงินทุนถึงขั้นต่ำ',`มี ${S.realCap.toLocaleString()} บาท ต้องมีประมาณ 272,000 บาท (คิดจากราคาทองสมมติ $4,000 ยังไม่ได้ยืนยัน)`)}
+${L(S.legal,'ปรึกษาเรื่องกฎหมายแล้ว','ต้องยืนยันด้วยตัวเอง',S.legal?'':'<button data-a="legal">ยืนยันเรื่องกฎหมาย</button>')}
+<div class="row" style="margin-top:16px">${real()?'<button data-a="paper">กลับไปใช้เงินจำลอง</button>':`<button class="dan" data-a="arm" ${all&&!S.open?'':'disabled'}>เปิดใช้เงินจริง</button><span class="mu sm">${!all?'กดได้เมื่อผ่านครบทั้ง 3 ข้อ':S.open?'ต้องปิดเทรดที่เปิดอยู่ก่อน':'พร้อมเปิด ต้องพิมพ์คำยืนยัน'}</span>`}</div></section>
+<form id="SettingsForm" class="card" novalidate><h2>การแจ้งเตือนและต้นทุน</h2><div class="f2"><label>ช่องแจ้งเตือน<select><option>Telegram (ตัวอย่าง)</option><option>ปิดแจ้งเตือน</option></select></label><label>อัตรา USD/THB<input type="number" step="0.01" value="34.00"></label><label>ส่วนต่างราคาซื้อขาย (USD ต่อออนซ์)<input type="number" step="0.01" value="0.40"></label><label>ค่าถือข้ามคืน (บาทต่อวัน)<input type="number" step="0.01" value="0.15"></label></div><div class="row" style="margin-top:16px"><button class="pri">บันทึก</button></div></form>
+<section class="card"><h2>ลิมิต (แก้จากหน้านี้ไม่ได้)</h2><dl><dt>ขาดทุนต่อวัน</dt><dd>1%</dd><dt>ขาดทุนรวมจากจุดสูงสุด</dt><dd>5%</dd><dt>เทรดที่เปิดพร้อมกัน</dt><dd>1 รายการ</dd><dt>ถือได้นานสุด</dt><dd>5 วันเทรด</dd><dt>การเชื่อมต่อ MT5</dt><dd class="${S.conn?'ok':'wa'}">${S.conn?'เชื่อมต่ออยู่ (สมมติ)':'หลุด'}</dd></dl></section>`}
+function login(){return`<form id="LoginForm" class="card stack" novalidate><h1>เข้าสู่ระบบ</h1><p class="mu">หน้านี้จะขึ้นเมื่อเปิดจากมือถือหรือเครื่องอื่น ในเดโมให้ใช้รหัส <b>demo</b></p><label>รหัสผ่าน<input id="pw" type="password" autocomplete="off" aria-describedby="le" ${S.bad>=5?'disabled':''}></label><p id="le" class="da" role="alert"></p><button class="pri" ${S.bad>=5?'disabled':''}>เข้าสู่ระบบ</button></form>`}
+function draw(f){
+ $('#TopBar').hidden=!S.auth;
+ $('#ModeBadge').className=real()?'real':'';$('#ModeBadge').innerHTML=ic(real()?I.re:I.pa)+(real()?'เงินจริง':'เงินจำลอง');
+ $('nav').innerHTML=NAV.map(n=>`<button data-a="nav" data-v="${n[0]}" ${S.v===n[0]?'aria-current="page"':''}>${ic(I[n[0]])}<span>${n[1]}</span></button>`).join('');
+ const b=$('#EmergencyStopButton');b.disabled=S.state!=='run';b.innerHTML=ic(I.st)+(S.state==='stop'?'หยุดแล้ว':S.state==='stopping'?'กำลังหยุด':'หยุดฉุกเฉิน');
+ $('#main').className='stack';$('#main').innerHTML=S.auth?({ov,tr,sc,se})[S.v]():login();if(f)$('#main').focus()}
+function ask(t,b,yes,fn,word,dan){const d=$('#ConfirmDialog');d.innerHTML=`<form method="dialog"><h2 id="dt">${t}</h2><div>${b}</div>${word?`<label style="margin-top:12px">พิมพ์ว่า <b>${word}</b><input id="cw" autocomplete="off"></label>`:''}<div class="row">${fn?'<button type="button" data-a="cancel">ยกเลิก</button>':''}<button id="yes" class="${dan?'dan':'pri'}" ${word?'disabled':''}>${yes}</button></div></form>`;
+ if(word)$('#cw').oninput=e=>$('#yes').disabled=e.target.value.trim()!==word;
+ d.querySelector('form').onsubmit=()=>{if(fn)setTimeout(fn)};d.showModal()}
+const COVER=[['R1','ไม่แสดง','กฎเทรนด์ในเดโมเป็นการจำลองแบบง่าย ไม่ใช่ตัวจริง'],['R2','ไม่แสดง','ตัวเลขสมมติ ไม่ได้จำลองการซื้อขายจากราคาจริง'],['R3','ตั้งค่า','แผงเงินจริงแบบล็อก'],['R4','แถบบน, ตั้งค่า','ป้ายและการสลับโหมด'],['R5','คะแนน','ตัวแปร 10 ตัวและน้ำหนัก'],['R6','ไม่แสดง','ต้องมีบอตจริง เดโมแค่กลับเป็นเงินจำลองหลังเปิดใหม่'],['R7','ตั้งค่า','พิมพ์คำยืนยันก่อนใช้เงินจริง'],['R8','ภาพรวม','ลิมิต 1% ต่อวัน'],['R9','ภาพรวม','เปิดได้ทีละ 1 เทรด'],['R10','แถบบน','หยุดฉุกเฉิน'],['R11','ไม่แสดง','เรื่องการเก็บรหัส ไม่มีหน้าจอ'],['R12','การเทรด','ประวัติและบันทึกเหตุการณ์'],['R13','ไม่แสดง','ต้องทดสอบกับบอตจริง'],['R14','การเทรด','รายงานทดสอบย้อนหลัง'],['R15','ภาพรวม','เกณฑ์ 5 ข้อ'],['R16','ไม่แสดง','เรื่องเครื่องที่ใช้รัน'],['R17','ไม่แสดง','ไม่มีการส่งแจ้งเตือนจริง'],['R18','ภาพรวม','ลิมิต 5% รวม'],['R19','ตั้งค่า','เงินทุนขั้นต่ำ'],['R20','ไม่แสดง','ต้องมีราคาจริงต่อเนื่อง'],['R22','ภาพรวม','ถือไม่เกิน 5 วัน'],['R23','ไม่แสดง','การคำนวณขนาดเป็นค่าคงที่'],['R24','ไม่แสดง','ไม่ได้ต่อ MT5'],['R27','ตั้งค่า','ยืนยันเรื่องกฎหมาย'],['R28','เข้าสู่ระบบ','หน้าล็อกอิน'],['R29','ทุกหน้า','ใช้ได้ทั้งคอมและมือถือ'],['R30','ทุกหน้า','ภาษาไทย']];
+function newDay(){
+ if(!S.conn)return toast('MT5 หลุดอยู่ ต่อใหม่ก่อน');if(real())return toast('เดโมไม่จำลองการเทรดเงินจริง');if(S.state!=='run')return toast('บอตหยุดอยู่ กดเริ่มทำงานต่อก่อน');
+ S.dayEq=eq();S.wait=false;const p=now()+DELTA[S.di++%DELTA.length];S.px.push(p);let m;
+ if(S.open){const o=S.open;o.day++;if(dir(o)*(p-o.stop)<=0){closeT(o.stop,'ชนจุดตัดขาดทุน');m='ชนจุดตัดขาดทุน ปิดเทรดแล้ว'}else if(o.day>=5){closeT(p,'ครบวันที่ 5');m='ถือครบ 5 วัน ปิดเทรดแล้ว'}else m=`วันเทรดใหม่ ถือมาแล้ว ${o.day} วัน`}
+ else{const n=S.px.length,ma=S.px.slice(-50).reduce((a,b)=>a+b)/50,b=S.px[n-21],s=p>ma&&p>b?'buy':p<ma&&p<b?'sell':null;
+  if(s){S.open={side:s,i:n-1,en:p,oz:.018,stop:p+(s==='buy'?-40:40),day:1};m=`มีสัญญาณ เปิดเทรด: ${sd(s)}`;log('info',`เปิดเทรด ${sd(s)} 0.018 ออนซ์ ที่ ${usd(p)} ผ่านด่านตรวจครบ`)}else{m='ไม่มีสัญญาณ วันนี้ไม่เทรด';log('info',m)}}
+ limits();draw();toast(m)}
+function limits(){const p=peak().p;if(p-eq()>=p*.05){if(S.open)closeT(now(),'ชนลิมิตรวม 5%');S.state='stop';S.reason='ขาดทุนรวมถึง 5% แล้ว ถ้าเริ่มใหม่ต้องนับการทดสอบใหม่ทั้งหมด';S.total=true}
+ else if(-today()>=S.dayEq*.01){if(S.open)closeT(now(),'ชนลิมิตวัน 1%');S.state='stop';S.reason=`วันนี้ขาดทุน ${OZ$(-today())} บาท เกินลิมิต 1% เพราะราคากระโดดข้ามจุดตัดขาดทุน`;S.dayHit=true;log('info','หยุดบอต: ชนลิมิตขาดทุนต่อวัน')}}
+const A={
+ nav:e=>{S.v=e.dataset.v;draw(1);scrollTo(0,0)},tab:e=>{S.tab=e.dataset.t;draw();$('#t-'+S.tab).focus()},cancel:()=>$('#ConfirmDialog').close(),
+ stop:()=>ask('หยุดบอตตอนนี้?','บอตจะปิดเทรดที่เปิดอยู่และหยุดจนกว่าคุณจะเริ่มใหม่ ถ้าราคาขยับเร็ว อาจขาดทุนมากกว่าที่เห็น','หยุดทันที',()=>{S.v='ov';S.state='stopping';draw(1);setTimeout(()=>{if(S.open&&!real())closeT(now(),'หยุดฉุกเฉิน');S.state='stop';S.reason='คุณกดหยุดฉุกเฉิน';log('info','หยุดฉุกเฉินโดยผู้ใช้');draw();toast('บอตหยุดแล้ว')},900)},null,1),
+ resume:()=>ask('เริ่มทำงานต่อ?',S.total?'การทดสอบเงินจำลองจะเริ่มนับใหม่จาก 0':S.dayHit?'จะเปิดเทรดใหม่ได้ในวันเทรดถัดไป':'บอตจะกลับมาดูสัญญาณตามปกติ','เริ่มต่อ',()=>{S.state='run';S.wait=!!S.dayHit;if(S.total){S.runStart=S.px.length;S.base=paperBal();S.dayEq=S.base}S.dayHit=S.total=false;log('info','ผู้ใช้เริ่มบอตต่อ');draw(1);toast('บอตกลับมาทำงานแล้ว')}),
+ next:newDay,
+ gap:()=>{if(!S.open||real())return toast('ไม่มีเทรดเปิดอยู่ กด "ผ่านไป 1 วันเทรด" จนมีเทรดใหม่ก่อน');if(S.state!=='run'||!S.conn)return toast('บอตไม่ได้ทำงานอยู่');S.px[S.px.length-1]+=-95*dir(S.open);S.v='ov';limits();if(S.open)closeT(now(),'ชนจุดตัดขาดทุน (ราคากระโดด)');draw(1);toast('ราคากระโดดข้ามจุดตัดขาดทุน')},
+ mt5:()=>{S.conn=!S.conn;log('info',S.conn?'ต่อ MT5 ได้แล้ว':'MT5 หลุด');if(!S.conn&&S.open&&!real())log('safe','ขาดการติดตามราคาขณะมีเทรดเปิด');S.v='ov';draw(1);toast(S.conn?'ต่อ MT5 ได้แล้ว':'MT5 หลุด')},
+ restart:()=>{if(S.state!=='run')return toast('บอตหยุดอยู่ เริ่มทำงานต่อก่อน');S.state='rec';S.mode='paper';S.v='ov';draw(1);setTimeout(()=>{S.state='run';log('info','เปิดบอตใหม่ ตรวจแล้วไม่มีคำสั่งซ้ำ');draw();toast('ตรวจเสร็จแล้ว ใช้เงินจำลองเป็นค่าเริ่มต้น')},1500)},
+ unlock:()=>{S.sim=true;S.realCap=300000;S.v='se';draw(1);toast('สมมติว่าผ่านเกณฑ์และมีเงิน 300,000 บาท')},
+ legal:()=>ask('ยืนยันเรื่องกฎหมาย','คุณยืนยันว่าได้ปรึกษาผู้เชี่ยวชาญเรื่องการเทรดนี้ในไทยแล้ว','ยืนยัน',()=>{S.legal=true;log('info','ผู้ใช้ยืนยันเรื่องกฎหมาย');draw()},'ปรึกษาแล้ว'),
+ arm:()=>ask('เปิดใช้เงินจริง?','บอตจะส่งคำสั่งด้วยเงินจริงโดยอัตโนมัติ คุณอาจเสียเงินจริงได้ (เดโมนี้ไม่ส่งคำสั่งใดๆ)','เปิดใช้เงินจริง',()=>{S.mode='real';log('info','สลับเป็นเงินจริง (สมมติ)');draw(1)},'ใช้เงินจริง',1),
+ paper:()=>ask('กลับไปใช้เงินจำลอง?','บอตจะไม่ส่งคำสั่งเงินจริงอีก','กลับไปเงินจำลอง',()=>{S.mode='paper';log('info','สลับเป็นเงินจำลอง');draw(1)}),
+ ack:e=>{S.ev[e.dataset.i].ok=true;draw(1);toast('บันทึกว่าตรวจแล้ว')},
+ bt:()=>{S.bt='run';draw();setTimeout(()=>{S.bt='done';draw();toast('ทดสอบเสร็จแล้ว (ตัวเลขสมมติ)')},1500)},
+ login:()=>{S.auth=false;S.bad=0;draw();$('#pw').focus()},reset:()=>{init();draw(1);toast('เริ่มเดโมใหม่แล้ว')},
+ cover:()=>ask('เดโมนี้แสดงอะไรบ้าง',`<p class="mu sm">เดโมใช้ดูหน้าจอเท่านั้น ไม่ได้พิสูจน์ว่ากฎเทรดทำกำไร</p><table><thead><tr><th>ข้อ</th><th class="l">หน้า</th><th class="l">รายละเอียด</th></tr></thead><tbody>${COVER.map(c=>`<tr><td>${c[0]}</td><td class="l ${c[1]==='ไม่แสดง'?'wa':''}">${c[1]}</td><td class="l">${c[2]}</td></tr>`).join('')}</tbody></table>`,'ปิด')};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b)});
+document.addEventListener('keydown',e=>{if(e.target.getAttribute('role')==='tab'&&/^Arrow(Left|Right)$/.test(e.key)){const k=['h','b','e'],i=(k.indexOf(S.tab)+(e.key==='ArrowRight'?1:2))%3;S.tab=k[i];draw();$('#t-'+S.tab).focus()}});
+document.addEventListener('submit',e=>{const f=e.target.id;if(!/^(WeightForm|SettingsForm|LoginForm)$/.test(f))return;e.preventDefault();
+ if(f==='SettingsForm')return toast('บันทึกแล้ว (เดโม)');
+ if(f==='LoginForm'){if($('#pw').value==='demo'){S.auth=true;S.v='ov';draw(1);return}S.bad++;if(S.bad>=5){draw();$('#le').textContent='ใส่ผิด 5 ครั้ง ล็อกชั่วคราว (กด "เริ่มเดโมใหม่")'}else $('#le').textContent=`รหัสไม่ถูกต้อง เหลืออีก ${5-S.bad} ครั้ง`;return}
+ const w=[...document.querySelectorAll('[data-w]')].map(x=>x.value===''?NaN:+x.value),t=w.reduce((a,b)=>a+b,0),m=$('#we');
+ if(w.some(x=>!(x>=0))||Math.abs(t-100)>.001){m.className='da';m.textContent=`น้ำหนักต้องไม่ติดลบและรวมกันได้ 100 ตอนนี้รวมได้ ${isNaN(t)?'–':t}`;return}
+ document.querySelectorAll('[data-r]').forEach((x,i)=>{S.vars[i].w=w[i];S.vars[i].r=x.value===''?null:+x.value});draw(1);toast('บันทึกคะแนนแล้ว')});
+let ow=cw();addEventListener('resize',()=>{if(cw()!==ow){ow=cw();if(S.v==='ov'||S.v==='tr')draw()}});
+init();if(innerWidth>860)$('#tools details').open=true;draw();
+</script>
+</body>
+</html>

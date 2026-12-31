@@ -1,8 +1,8 @@
-Status: Draft
+Status: Approved
 
 # Bot Auto Trading (folder: my-project/bot-auto-trading)
 
-The design is complete and waits for the user's approval. Requirement audit verdict: **Pass with assumptions**. Nothing here is approved.
+The user approved this design and the demo on 2026-12-31. Requirement audit verdict: **Pass with assumptions**. The approval does not cover building the bot or using real money.
 
 ## 1. Intake
 
