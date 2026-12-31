@@ -147,6 +147,16 @@ def parse_decklist(text: str, cards: dict[str, dict] | None = None) -> dict:
     return deck
 
 
+def read_deck(path: Path, cards: dict[str, dict]) -> dict:
+    """parse_decklist of a file. A file that cannot be read as UTF-8 text ends the tool with exit code 2."""
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as err:
+        print(f"Cannot read {path} as UTF-8 text: {err}", file=sys.stderr)
+        raise SystemExit(2) from None
+    return parse_decklist(text, cards)
+
+
 # ---------- ban status ----------
 
 def ban_status(no: str, fmt: dict) -> str:
@@ -324,12 +334,12 @@ def http_get(url: str, timeout: int = 30) -> str:
 # ---------- output ----------
 
 def table(rows: list[dict], cols: list[str]) -> str:
-    """Plain markdown table."""
+    """Plain markdown table. A "|" inside a value would add a column, so it is shown as "/"."""
     if not rows:
         return "(no rows)"
     out = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
     for r in rows:
-        out.append("| " + " | ".join("" if r.get(c) is None else str(r.get(c)) for c in cols) + " |")
+        out.append("| " + " | ".join("" if r.get(c) is None else str(r.get(c)).replace("|", "/") for c in cols) + " |")
     return "\n".join(out)
 
 

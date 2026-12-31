@@ -252,7 +252,7 @@ def main() -> int:
         print(f"No such file: {path}", file=sys.stderr)
         return 2
     cards, fmt = common.load_cards(), common.load_format()
-    deck = common.parse_decklist(path.read_text(encoding="utf-8"), cards)
+    deck = common.read_deck(path, cards)
     problems = deck_check.check(deck, cards, fmt)
     if problems:
         print(f"Deck is not legal ({len(problems)} problem(s)); run deck_check.py first", file=sys.stderr)
@@ -279,6 +279,10 @@ def main() -> int:
                         args.keep_lv, fmt["deck"]["resource_size"])
     main_deck, resource = deck["main"], deck["resource"]
     locked = {x.strip().upper() for x in args.lock.split(",") if x.strip()}
+    absent = sorted(locked - set(main_deck))
+    if absent:
+        print(f"--lock: not in the main deck: {', '.join(absent)}", file=sys.stderr)
+        return 2
     if not args.flex_commands:
         locked |= {no for no in main_deck if cards.get(no, {}).get("type") == "COMMAND"}
     auto_locked = set() if args.no_link_lock else link_locks(main_deck, cards, locked)

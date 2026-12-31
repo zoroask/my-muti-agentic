@@ -15,13 +15,14 @@ import json
 import sys
 from collections import defaultdict
 from pathlib import Path
+from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
 
 LOW_CONFIDENCE_DECKS = 20
 SKIPPED: list[str] = []  # decklists left out because they are not exactly 50 main-deck cards
-DUPLICATES: list[str] = []  # same list reported by two sources for the same event
+DUPLICATES: list[str] = []  # the same entry reported twice, usually by two sources
 
 
 def iter_decklists(cards: dict | None = None):
@@ -46,11 +47,12 @@ def _day(s: str) -> int:
 def load_decklists(cards: dict | None = None, since: str | None = None, kind: str | None = None) -> list[dict]:
     """Load decklists, skipping non-50-card lists and cross-source duplicates.
 
-    A duplicate is an identical 50-card list dated within 2 days of one already loaded
-    (the same event reported by two results sites). The first file in name order is kept.
+    A duplicate is an identical 50-card list dated within 2 days of one already loaded that comes from
+    another source, or from the same source with the same event and placement. The first one is kept.
+    Identical lists at different events or placements of one source are separate entries.
     """
     decks = []
-    seen: dict[frozenset, list[int]] = {}
+    seen: dict[frozenset, list[tuple]] = {}
     SKIPPED.clear()
     DUPLICATES.clear()
     for d in iter_decklists(cards):
@@ -64,12 +66,37 @@ def load_decklists(cards: dict | None = None, since: str | None = None, kind: st
             SKIPPED.append(d["file"])
             continue
         key, day = frozenset(d["main"].items()), _day(meta.get("date", ""))
-        if any(abs(day - other) <= 2 for other in seen.get(key, [])):
+        source, entry = meta.get("source"), (meta.get("event"), meta.get("placement"))
+        if any(abs(day - d2) <= 2 and (source != s2 or entry == e2) for d2, s2, e2 in seen.get(key, [])):
             DUPLICATES.append(d["file"])
             continue
-        seen.setdefault(key, []).append(day)
+        seen.setdefault(key, []).append((day, source, entry))
         decks.append(d)
     return decks
+
+
+def quality_notes(decks: list[dict], fmt: dict) -> list[str]:
+    """Labels every meta output must show (tcg-prep-standards): sample size, age and kind of the lists."""
+    notes = []
+    sites = sorted({urlsplit(d["meta"].get("source") or "").netloc or "source not given" for d in decks})
+    if sites:
+        notes.append("Sources: " + ", ".join(sites))
+    if len(decks) < LOW_CONFIDENCE_DECKS:
+        notes.append(f"LOW CONFIDENCE: under {LOW_CONFIDENCE_DECKS} decklists")
+    dates = [d["meta"].get("date") or "" for d in decks]
+    stale = sum(x < fmt.get("stale_before", "") for x in dates)
+    if stale:
+        notes.append(f"STALE: {stale} of {len(decks)} lists are dated before {fmt['stale_before']} (latest ban list)")
+    latest = fmt.get("latest_set") or {}
+    old = sum(x < (latest.get("release") or "") for x in dates)
+    if old:
+        notes.append(f"NOTE: {old} of {len(decks)} lists are dated before the {latest.get('code')} release "
+                     f"({latest['release']}), so they cannot include its cards; use --since {latest['release']} for the newest set only")
+    featured = sum(d["meta"].get("kind") == "official-featured" for d in decks)
+    if featured:
+        notes.append(f"NOTE: {featured} of {len(decks)} lists are official featured decks - what the publisher highlights, "
+                     "not tournament results or meta share")
+    return notes
 
 
 def usage(decks: list[dict]) -> dict:
@@ -103,6 +130,8 @@ def main() -> int:
     ap.add_argument("--top", type=int, default=25)
     ap.add_argument("--write", action="store_true", help="write meta/card-usage.json")
     args = ap.parse_args()
+    if args.current and (args.since or args.kind):
+        ap.error("--current sets its own date and kind; use it alone, or use --kind tournament --since YYYY-MM-DD")
     cards = common.load_cards()
     if args.current:
         since = common.load_format().get("stale_before")
@@ -114,12 +143,13 @@ def main() -> int:
         decks = load_decklists(cards, args.since, args.kind)
     res = usage(decks)
     m = res["meta"]
-    print(f"Decklists: {m['decklists']} | period {m['period']} | kinds {m['kinds']}"
-          + (" | LOW CONFIDENCE (under 20 lists)" if m["low_confidence"] else ""))
+    print(f"Decklists: {m['decklists']} | period {m['period']} | kinds {m['kinds']}")
+    for note in quality_notes(decks, common.load_format()):
+        print(note)
     if SKIPPED:
         print(f"Left out {len(SKIPPED)} list(s) that are not exactly 50 main-deck cards (e.g. sideboard mixed in).")
     if DUPLICATES:
-        print(f"Left out {len(DUPLICATES)} duplicate list(s) reported by more than one source.")
+        print(f"Left out {len(DUPLICATES)} duplicate list(s) (the same entry reported twice).")
     rows = [{"no": no, "name": cards.get(no, {}).get("name", "?"), "share": f"{100 * v['share']:.0f}%",
              "avg_copies": v["avg_copies"], "decks": v["decks"]} for no, v in list(res["cards"].items())[: args.top]]
     print(common.table(rows, ["no", "name", "share", "avg_copies", "decks"]))

@@ -10,7 +10,7 @@ Approved sources (named by the user, robots.txt checked 2026-10-19):
   egman    - https://deckbuilder.egmanevents.com/gundam/tournaments  (reads its /api/tournaments/gundam data, one request)
   topdecks - https://tcgtopdecks-hq.com/gundamcardgame-decks/          (reads one set page, one request)
 Saves decklist facts only (cards + counts, event, date, placement, players, archetype label, colors).
-Player names are never saved. Lists already stored (same date + cards) are skipped; new ones are appended to meta/decklists.jsonl.
+Player names are never saved. Lists already stored (same date, cards, source, event and placement) are skipped; new ones are appended to meta/decklists.jsonl.
 Only rows dated within LOOKBACK_DAYS of the newest stored list from that source are read; --all-dates reads every row.
 Then run: python tools/rebuild_all.py
 """
@@ -23,6 +23,7 @@ import re
 import sys
 from collections import Counter
 from datetime import datetime, timedelta
+from http.client import HTTPException
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -52,17 +53,23 @@ def latest_set_defaults(fmt: dict | None = None) -> tuple[str, str]:
     return code.upper(), page
 
 
-_EXISTING: set | None = None
+_EXISTING: tuple[set, set] | None = None
 
 
-def existing_lists() -> set:
-    """(date, cards) of every saved decklist, so reruns never duplicate a list under another file name."""
+def entry_key(meta: dict, main: dict) -> tuple:
+    """One tournament entry. Two players with the same 50 cards are two entries, so event and placement count.
+    A win-loss record after the placement ("3 (5-2)") may be posted later, so it does not count."""
+    place = (meta.get("placement") or "").split(" (")[0]
+    return (*(meta.get(k) for k in ("date", "source", "event")), place, frozenset(main.items()))
+
+
+def existing_lists() -> tuple[set, set]:
+    """(entry keys, ids) of every saved decklist, so reruns never store an entry twice or reuse an id."""
     global _EXISTING
     if _EXISTING is None:
-        _EXISTING = set()
         from card_usage import iter_decklists
-        for d in iter_decklists():
-            _EXISTING.add((d["meta"].get("date"), frozenset(d["main"].items())))
+        saved = list(iter_decklists())
+        _EXISTING = ({entry_key(d["meta"], d["main"]) for d in saved}, {d["file"] for d in saved})
     return _EXISTING
 
 
@@ -75,24 +82,37 @@ def since_date(prefix: str) -> str:
 
 
 def write_list(prefix: str, date: str, event_slug: str, n: int, header: list[str], pairs: list[tuple[str, int]]) -> bool:
-    """Append one decklist to meta/decklists.jsonl unless the same list (date + cards) is already stored."""
-    key = (date, frozenset(dict(pairs).items()))
-    if key in existing_lists():
-        return False
-    existing_lists().add(key)
+    """Append one decklist to meta/decklists.jsonl unless the same entry is already stored."""
+    main: dict[str, int] = {}
+    for no, c in pairs:  # a card can be listed twice (main + sideboard); keep every copy
+        main[no] = main.get(no, 0) + c
     meta = {}
     for h in header:
         k, v = h.lstrip("# ").split(":", 1)
         meta[k.strip()] = v.strip()
-    total = sum(c for _, c in pairs)
+    keys, ids = existing_lists()
+    key = entry_key(meta, main)
+    if key in keys:
+        return False
+    keys.add(key)
+    while f"{date}-{prefix}-{event_slug}-{n:02d}" in ids:
+        n += 1
+    ids.add(f"{date}-{prefix}-{event_slug}-{n:02d}")
+    total = sum(main.values())
     meta["total"] = str(total)
     if total != 50:
         meta["note"] = "not exactly 50 main-deck cards (sideboard mixed in?) - excluded from usage stats"
-    rec = {"id": f"{date}-{prefix}-{event_slug}-{n:02d}", "meta": meta, "main": dict(pairs)}
+    rec = {"id": f"{date}-{prefix}-{event_slug}-{n:02d}", "meta": meta, "main": main}
     common.DECKLISTS_JSONL.parent.mkdir(parents=True, exist_ok=True)
     with common.DECKLISTS_JSONL.open("a", encoding="utf-8") as f:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
     return True
+
+
+def some_rows(rows: list[dict]) -> list[dict]:
+    if not rows:
+        raise ValueError("no result rows: wrong set, or the site changed its format")
+    return rows
 
 
 def egman_rows(data: list[dict], set_group: str) -> list[dict]:
@@ -109,7 +129,7 @@ def egman_rows(data: list[dict], set_group: str) -> list[dict]:
             rows.append({"date": t["start_date"], "event": t["tournament_name"], "type": t.get("event_type"),
                          "format": t.get("format"), "players": t.get("player_count"), "rounds": t.get("rounds"),
                          "place": r.get("placement"), "w": r.get("wins"), "l": r.get("losses"),
-                         "label": r.get("deck_type", "") + ("/" + "/".join(r["deck_type_secondary"]) if r.get("deck_type_secondary") else ""),
+                         "label": (r.get("deck_type") or "") + ("/" + "/".join(r["deck_type_secondary"]) if r.get("deck_type_secondary") else ""),
                          "colors": r.get("deck_colors") or [], "pairs": pairs})
     return rows
 
@@ -117,7 +137,7 @@ def egman_rows(data: list[dict], set_group: str) -> list[dict]:
 def collect_egman(set_group: str, since: str = "") -> tuple[int, int]:
     """Returns (new lists written, rows skipped as older than since)."""
     data = json.loads(common.http_get(EGMAN_API))
-    rows = egman_rows(data, set_group)
+    rows = some_rows(egman_rows(data, set_group))
     fresh = [r for r in rows if r["date"] >= since]
     written, n = 0, Counter()
     for r in sorted(fresh, key=lambda r: (r["date"], r["event"], r["place"] or 0)):
@@ -154,7 +174,7 @@ def topdecks_rows(page_html: str) -> list[dict]:
 def collect_topdecks(page: str, since: str = "") -> tuple[int, int]:
     """Returns (new lists written, rows skipped as older than since)."""
     url = TOPDECKS.format(page=page)
-    rows = topdecks_rows(common.http_get(url))
+    rows = some_rows(topdecks_rows(common.http_get(url)))
     fresh = [r for r in rows if r["date"] >= since]
     written, n = 0, Counter()
     for r in sorted(fresh, key=lambda r: (r["date"], r["tour"], r["host"])):
@@ -181,14 +201,21 @@ def main() -> int:
         args.set_group = group if args.set_group is None else args.set_group
         args.page = page if args.page is None else args.page
     print(f"Set: Egman set group '{args.set_group or 'all'}' | TopDecks page '{args.page}'")
+    failed = []
     for prefix, label, collect, arg in (("egman", "Egman", collect_egman, args.set_group),
                                         ("topdecks", "TopDecks HQ", collect_topdecks, args.page)):
         if args.source in (prefix, "all"):
             since = "" if args.all_dates else since_date(prefix)
-            written, skipped = collect(arg, since)
+            try:
+                written, skipped = collect(arg, since)
+            except (OSError, HTTPException, ValueError, LookupError, TypeError, AttributeError) as err:
+                # site down, refused, or data in another shape: still read the other source
+                print(f"[!] {label}: not read ({type(err).__name__}: {err})", file=sys.stderr)
+                failed.append(label)
+                continue
             print(f"{label}: {written} new decklist(s); {skipped} row(s) older than {since or '-'} skipped")
     print("Next: python tools/rebuild_all.py")
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
