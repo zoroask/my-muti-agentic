@@ -18,9 +18,9 @@ Plugin names are namespaced, e.g. `/data-analysis-and-quality-plugin:focus-proje
 
 ## Contents
 
-- `agents/` — 36 subagent personas (architecture, audit, automation, web app, game, design, security learning, DQA data quality)
-- `skills/` — 29 skills (plus their reference files and an index `README.md`), including `plugin-rules` (language, approval gate, secrets) that the other files cite
-- `commands/` — 11 slash commands: agent-report, audit-chain, focus-project, giveme-design, improve-agent, list-agents, list-skills, project-design, remove-agent, review-agents, upsert-agent
+- `agents/` — 35 subagent personas (architecture, audit, automation, web app, game, design, security learning, DQA data quality), plus `base-agent.md`, the shared conventions and roster
+- `skills/` — 30 skills (plus their reference files and an index `README.md`), including `plugin-rules` (language, approval gate, secrets) that the other files cite
+- `commands/` — 13 slash commands: agent-report, audit-chain, focus-project, giveme-design, improve-agent, language-mode, list-agents, list-skills, project-design, project-review, remove-agent, review-agents, upsert-agent
 - `hooks/` — `env_guard.py` (blocks committing or pushing `.env` files) and `syntax_check.py` (Python syntax check after Write/Edit)
 
 `<project-root>/` in any file means the project you opened Claude Code in.
@@ -33,4 +33,8 @@ Plugin names are namespaced, e.g. `/data-analysis-and-quality-plugin:focus-proje
 
 ## Not included
 
-The source repo's `CLAUDE.md`, memory, `agent_runtime/`, personal settings and Windows notification hooks, `path_guard.py` (machine-specific), and the repo-only commands `run-agents`, `commit-push-github`, `full-audit-and-testing`, `update-detail-project`, `list-my-command` and `tcg`.
+- The source repo's `CLAUDE.md`, memory, agent lessons, `agent_runtime/`, `scripts/` and personal settings
+- Every hook except the two above, such as `path_guard.py` (machine-specific), `commit_gate.py`, `auto_mode.py`, the agent-index and lessons hooks, and the Windows notification hooks
+- 10 repo-only commands: `auto-process`, `commit-push-github`, `full-audit-and-testing`, `list-my-command`, `review-lessons`, `review-thai-doc`, `review-website`, `run-agents`, `tcg` and `update-detail-project`
+- 3 skills that need `scripts/`: `code-map`, `thai-doc-review` and `web-review`
+- 10 agents that need `scripts/`: the Learning Manager, and the Thai-Doc (4) and Web-Review (5) agents

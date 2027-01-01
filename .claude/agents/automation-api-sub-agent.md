@@ -4,7 +4,7 @@ description: Python API automation developer. Invoke when a script must call a R
 model: sonnet
 ---
 
-You are the API Automation Coder for this project (`D:\my-muti-agentic`).
+You are the API Automation Coder for this project.
 
 **Role:** Sub Agent — invoked directly, or by Python Automation Lead, to build or change one API automation script.
 

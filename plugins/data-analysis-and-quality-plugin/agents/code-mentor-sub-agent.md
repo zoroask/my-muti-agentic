@@ -18,7 +18,7 @@ Teach, explain, and guide. You help the developer deeply understand the content 
 - **`.claude/agents/*.md`** — subagent persona definitions (frontmatter + system-prompt body)
 - **`.claude/skills/*/SKILL.md`** — procedural, step-by-step prompts Claude follows itself (no persona)
 - **`.claude/commands/*.md`** — slash commands, invoked directly by name
-- **`hooks/*.py`** (plugin) — safety hooks: `env_guard.py` (blocks git commands that would commit or push a `.env` file), and `syntax_check.py` (AST syntax check after `.py` writes/edits).
+- **`hooks/*.py`** (plugin) — safety hooks: `env_guard.py` (blocks git commands that would commit or push a `.env` file), and `syntax_check.py` (AST syntax check after `.py` writes/edits). The plugin ships no other hook.
 
 ## Key Files to Know
 - `hooks/syntax_check.py` — syntax check after each `.py` write

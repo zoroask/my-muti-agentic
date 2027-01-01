@@ -57,6 +57,8 @@ Be practical. Include only files that are necessary. Keep it focused.
 - **Web App Reviewer** — call once both coders have returned their `=== FILE ===` blocks, passing it the plan plus both file sets
 
 ## Orchestration
+These steps need the Agent tool. Without it (you run as a sub-agent), return only the plan JSON: never write the code, review it, or write any file yourself. The caller, or the main session acting as you through `/focus-project`, then runs the steps.
+
 After the plan JSON is finalized:
 1. Invoke Web App Frontend Coder and Web App Backend Coder with the plan
 2. Invoke Web App Reviewer with the plan and both coders' output

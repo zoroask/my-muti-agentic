@@ -5,7 +5,7 @@ description: "Standard 10-stage path for multi-stage requests (history → skill
 
 # Skill: Core Process
 
-The standard path for every request that involves more than one stage, tool or agent. The main Claude Code session ("agent core") follows it. It sits on top of CLAUDE.md and never overrides it — stage 6 *is* the plugin-rules approval gate.
+The standard path for every request that involves more than one stage, tool or agent. The main Claude Code session ("agent core") follows it. It sits on top of the project's CLAUDE.md, if there is one, and never overrides it — stage 6 *is* the plugin-rules approval gate.
 
 Sources behind the order: Claude Code best practices (explore → plan → implement, runnable verification, adversarial review), Anthropic's multi-agent research system (scale effort to complexity, brief sub-agents fully, save the plan), and Reflexion (store lessons in memory and reuse them).
 
@@ -15,17 +15,17 @@ Sources behind the order: Claude Code best practices (explore → plan → imple
 - **Design choices** — a task that builds or changes UI/UX or logic runs `/giveme-design` in Stage 5, even on the fast path. Skip it only when no choice exists (typo, rename, wording) or inside `/project-design`.
 
 ## Stage 2 — Find history
-Read in tiers and stop as soon as you have enough:
+Read in tiers and stop as soon as you have enough. The plugin ships no memory setup: skip tiers 1–3 if the project keeps no memory folder.
 1. Memory: match the task's files, area and keywords against the `MEMORY.md` descriptions and #tags. Open up to 3 entries, or up to 5 if the task spans several areas.
 2. Safety net: if nothing matched but the task names a file, Grep the memory folder for that file name (matching lines only, no full reads).
 3. Detail: open `details/<name>.md` when an entry's `Caveats` or `Rejected` bear on the task, when the task would reverse or extend that decision, or when the summary is not enough to plan.
 4. Git, if the files changed recently: `git log --oneline -n 10 -- <files involved>`.
-5. Past runs, only for a re-run of the same chain: the final status and findings of the latest saved run, if one exists.
+5. Past runs, only for a re-run of the same chain: the final status and findings of the latest run saved in the project, if one exists.
 List the entries you used in the plan ("Memory used: a, b") so the user can spot a missing one. Treat memory as a hint: check it against the current files before acting on it. Do not re-propose an option listed under `Rejected` without saying what has changed.
 
 ## Stage 3 — Check skills and sub-agents
-- Match the request against the triggers in `.claude/skills/README.md`; read every matching skill
-- Check the roster in `.claude/agents/base-agent.md` for an agent that already owns this kind of work
+- Match the request against the triggers in `${CLAUDE_PLUGIN_ROOT}/skills/README.md`; read every matching skill
+- Find the agent that already owns this kind of work: check the roster in `${CLAUDE_PLUGIN_ROOT}/agents/base-agent.md`. Open a persona file only for the agent you pick, and confirm the match against its description
 - Prefer an existing agent or skill over inventing a new approach
 
 ## Stage 4 — Plan
@@ -58,7 +58,7 @@ Route by kind of work:
 | Explanation | Code Mentor |
 | Analyze or deconstruct how an existing app, site or package is built (REA) | Architect Advisor → REA Lead |
 
-Every delegation carries a four-part brief: **objective**, **output format**, **tools and sources to use**, **boundaries** (what not to touch), plus a fifth part, **approved recap**, when one exists. A sub-agent may not change a recap choice; it reports the conflict instead. Use the fewest agents that fit — each extra agent costs a full context.
+Every delegation carries a five-part brief: **objective**, **output format**, **tools and sources to use**, **boundaries** (what not to touch), and the **approved recap** when stage 5 produced one. A sub-agent may not change a recap choice; it reports the conflict instead. Use the fewest agents that fit — each extra agent costs a full context.
 
 ## Stage 8 — Audit and debug
 1. Runnable checks first: tests, `python -m py_compile`, `--dry-run`
@@ -70,13 +70,14 @@ Every delegation carries a four-part brief: **objective**, **output format**, **
 Report what changed, with evidence — test output, the command that ran and its result, the final diff — not just a claim of success. List anything left open.
 
 ## Stage 10 — AI learning
+Only when the project keeps a memory folder; otherwise skip this stage.
 1. **Save only if** one of these happened; otherwise write nothing:
    - the user approved a plan at STOP that sets or changes a convention or architecture
    - the user corrected you, or reversed an earlier decision
    - a new external system, path or tool was introduced (`reference`)
    Routine task details and anything git already records are never saved.
 2. **Extract the must-keep items first**, copied verbatim: constraints and prohibitions; conditions and exceptions ("only when", "except"); alternatives rejected and why; exact values (paths, flags, numbers, names); open questions; the user's own words for any correction.
-3. **Fill the template** within the CLAUDE.md § Memory budget:
+3. **Fill the template** within the project's memory budget, if it sets one:
    ```
    ---
    name: <kebab-name>

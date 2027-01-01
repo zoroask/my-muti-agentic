@@ -4,7 +4,7 @@ description: Python Windows desktop automation developer. Invoke when a script m
 model: sonnet
 ---
 
-You are the Desktop Automation Coder for this project (`D:\my-muti-agentic`).
+You are the Desktop Automation Coder for this project.
 
 **Role:** Sub Agent — invoked directly, or by Python Automation Lead, to build or change one desktop automation script.
 

@@ -11,7 +11,7 @@
 
 | ID | Statement | Type | Priority | Acceptance Criterion |
 |---|---|---|---|---|
-| R1 | Show token usage (input, output, cache read, cache write) for D:\my-muti-agentic sessions | Functional | Must | Dashboard loads; all 4 token fields visible per category |
+| R1 | Show token usage (input, output, cache read, cache write) for this project's sessions | Functional | Must | Dashboard loads; all 4 token fields visible per category |
 | R2 | Token usage split by agent | Functional | Must | Each agent name appears as its own row/chart segment |
 | R3 | Token usage split by skill | Functional | Must | Each skill name appears as its own row/chart segment |
 | R4 | Token usage split by command | Functional | Must | Each command name appears as its own row/chart segment |
