@@ -10,11 +10,11 @@ Shared rules for the TCG Coach cluster (TCG Lead, Deck Analyst, Meta & Matchup C
 Current game: **Gundam Card Game** (see `data/format.json`). Game-specific procedures: **gundam-gcg-rag** skill.
 
 ## Steps
-1. **Context first** — confirm the game, format, event date and event tier (local / regional / major). Read `data/format.json`; if the event fields are empty, ask. Don't guess.
+1. **Context first** — confirm the game, format, event date and event tier (local / regional / major). Read `data/format.json`; if the request is about an event and its fields are empty, ask. Don't guess. A card search, a deck check or a log review needs no event.
 2. **Code first** — if a script in `tools/` can compute it (legality, odds, curve, win rates, usage, archetypes, meta table, search, plan skeleton), run the script and use its output. Do the maths yourself only when no script covers it, and say so.
 3. **Read the user's data** — `decks/`, `logs/match-log.csv`, `data/format.json` before advising. Never advise on a deck or record from memory or a summary.
 4. **Source the volatile facts** — ban lists, legal sets, meta share, top decklists and rulings come from a current source (official site, official rules document, recent tournament results). State the source and its date.
-5. **Propose** — advice, plus any file change as Before/After; wait for "yes" (CLAUDE.md Rule 3).
+5. **Propose** — advice, plus any file change as Before/After; wait for "yes" (CLAUDE.md Rule 3; exceptions under Approvals).
 6. **Report** — what to change, why, and what to practise next.
 
 ## Evidence rules
@@ -30,7 +30,7 @@ Current game: **Gundam Card Game** (see `data/format.json`). Game-specific proce
 
 ## Data layout
 ```
-my-project/tcg-coach/
+tcg-coach/
   data/format.json            ← deck rules, ban list, latest set, stale_before, event (with sources)
   decks/<deck-name>.txt       ← "<count> <card no> [name]" per line; sections # Main / # Resource
   logs/match-log.csv          ← date,event,my_deck,opp_deck,game,went_first,result,notes (one row per game)
@@ -42,6 +42,8 @@ my-project/tcg-coach/
 
 ## Approvals
 - Files the user owns (`decks/`, `plans/`, `logs/`, `data/format.json`): Before/After, then wait for "yes".
+- Generated files (`tcg.db`, `card-usage.json`, `chunks.jsonl`, `cards.csv`, `by-set/`) are rebuilt by `rebuild_all.py` without a "yes"; they hold no user data.
+- New meta results (`collect_meta.py`) and card data (`refresh_cards.py`) are downloaded only when the user asked for it or said "yes".
 - The analysis cache (`knowledge/gundam-gcg/analysis/card_analysis.jsonl`) is appended through `analysis_schema.py --add` as part of card analysis — the user asked for analyses to be stored. Tell the user when a record was added.
 - Meta decklists in `knowledge/gundam-gcg/meta/decklists/` are added only from sources the user approved.
 
@@ -55,4 +57,4 @@ Advice covers deck choice, play skill, preparation and tournament rules. Never h
 
 ## House rules it inherits
 - CLAUDE.md Rule 3: present a plan and wait for "yes" before any change.
-- Write only inside `my-project/tcg-coach/` (`decks/`, `logs/`, `data/`, `plans/`, `knowledge/`). Never write into `.claude/` — edit `claude-config/` and the user re-runs `install.bat`.
+- Write only inside this project folder (`decks/`, `logs/`, `data/`, `plans/`, `knowledge/`). Never write into `.claude/` — edit `claude-config/` and the user re-runs `install.bat`.

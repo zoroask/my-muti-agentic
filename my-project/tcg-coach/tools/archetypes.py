@@ -16,7 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
-from card_usage import load_decklists  # noqa: E402
+from card_usage import load_decklists, quality_notes  # noqa: E402
 
 
 def main_unit(deck: dict, cards: dict) -> str | None:
@@ -44,7 +44,7 @@ def group(decks: list[dict], cards: dict, by: str = "signature") -> list[dict]:
         dates = sorted(d["meta"].get("date", "") for d in ds)
         sigs = Counter(signature(d, cards) for d in ds)
         out.append({"archetype": sig, "signature": sigs.most_common(1)[0][0], "decks": len(ds), "share": round(len(ds) / total, 3) if total else 0,
-                    "latest": dates[-1] if dates else "", "kinds": sorted({d["meta"].get("kind", "?") for d in ds}),
+                    "latest": dates[-1] if dates else "", "dates": dates, "kinds": sorted({d["meta"].get("kind", "?") for d in ds}),
                     "names": [n for n, _ in Counter(d["meta"].get("name") for d in ds if d["meta"].get("name")).most_common(4)],
                     "files": [d["file"] for d in ds]})
     return sorted(out, key=lambda g: (-g["decks"], g["archetype"]))
@@ -59,10 +59,14 @@ def main() -> int:
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
     cards = common.load_cards()
-    groups = group(load_decklists(cards, args.since, args.kind), cards, args.by)
+    decks = load_decklists(cards, args.since, args.kind)
+    groups = group(decks, cards, args.by)
     if args.json:
         print(json.dumps(groups, indent=2, ensure_ascii=False))
     else:
+        print(f"Decklists: {len(decks)}")
+        for note in quality_notes(decks, common.load_format()):
+            print(note)
         print(common.table([{**g, "share": f"{100 * g['share']:.0f}%", "kinds": ",".join(g["kinds"]),
                              "names": "; ".join(g["names"])} for g in groups],
                            ["archetype", "decks", "share", "latest", "kinds", "names"]))

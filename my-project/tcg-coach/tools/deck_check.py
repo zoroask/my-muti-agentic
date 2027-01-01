@@ -87,7 +87,7 @@ def main() -> int:
         print(f"No such file: {path}", file=sys.stderr)
         return 2
     cards, fmt = common.load_cards(), common.load_format()
-    deck = common.parse_decklist(path.read_text(encoding="utf-8"), cards)
+    deck = common.read_deck(path, cards)
     problems = check(deck, cards, fmt)
     bl = fmt.get("banlist", {})
     if args.json:

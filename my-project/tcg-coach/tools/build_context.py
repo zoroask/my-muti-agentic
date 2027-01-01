@@ -89,6 +89,8 @@ def main() -> int:
     ap.add_argument("--support", type=int, default=8)
     ap.add_argument("--max-words", type=int, default=2500)
     args = ap.parse_args()
+    if args.stdin:
+        sys.stdin.reconfigure(encoding="utf-8")  # fetch_card.py writes UTF-8; a Windows pipe defaults to cp1252
     piped = sys.stdin.read() if args.stdin else ""
     print(build(args.question, piped, args.top, args.support, args.max_words))
     return 0

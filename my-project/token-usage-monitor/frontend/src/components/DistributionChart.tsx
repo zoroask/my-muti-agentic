@@ -39,7 +39,10 @@ function buildChartData(rows: TokenRow[]): ChartData<'bar'> {
   }
 }
 
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
 const CHART_OPTIONS: ChartOptions<'bar'> = {
+  ...(reducedMotion ? { animation: false as const } : {}),
   indexAxis: 'y',
   responsive: true,
   maintainAspectRatio: false,
@@ -67,8 +70,8 @@ export default function DistributionChart({ rows, loading, error }: Distribution
   if (loading) {
     return (
       <div className="bg-surface rounded-card p-4 border border-border">
-        <div className="h-5 w-28 bg-surface-raised animate-pulse rounded mb-4" aria-hidden="true" />
-        <div className="h-48 bg-surface-raised animate-pulse rounded" aria-hidden="true" />
+        <div className="h-5 w-28 bg-surface-raised animate-pulse motion-reduce:animate-none rounded mb-4" aria-hidden="true" />
+        <div className="h-48 bg-surface-raised animate-pulse motion-reduce:animate-none rounded" aria-hidden="true" />
       </div>
     )
   }

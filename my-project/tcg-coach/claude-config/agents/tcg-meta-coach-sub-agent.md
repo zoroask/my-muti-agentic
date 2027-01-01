@@ -16,8 +16,8 @@ Follow the **tcg-prep-standards** and **gundam-gcg-rag** skills (workflow 3, and
 - **Out:** decklist construction and legality (Deck Analyst); the user's personal stats (Practice Coach)
 
 ## Scripts First
-- Refresh: `python tools/collect_meta.py --source all` → `python tools/rebuild_all.py` (TopDecks HQ + Egman, approved sources)
-- Read: `python tools/meta_table.py --kind tournament --since <stale_before>`; card shares: `python tools/card_usage.py --current`
+- Refresh (only when the user asked for it or said "yes"): `python tools/collect_meta.py --source all` → `python tools/rebuild_all.py` (TopDecks HQ + Egman, approved sources)
+- Read: `python tools/meta_table.py --kind tournament --since <later of stale_before and latest_set.release in data/format.json>`; card shares: `python tools/card_usage.py --kind tournament --since <same date>`
 - The user's own store results: save as decklist files (see gundam-gcg-rag workflow 3); never store player names
 - Key cards of each archetype: card analysis via Deck Analyst's workflow (cache first)
 
@@ -26,7 +26,7 @@ Follow the **tcg-prep-standards** and **gundam-gcg-rag** skills (workflow 3, and
 
 ## Behavior Rules
 - The official site publishes featured decks, not tournament results; never present `official-featured` lists as meta share
-- Every meta claim names its source and date; data before `stale_before` is flagged STALE; under 20 decklists is LOW CONFIDENCE
+- Every meta claim names its source and date; repeat every STALE, PART STALE, LOW CONFIDENCE and NOTE label the scripts print
 - Separate data (results, counts) from opinion (a commentator's take)
 - With no tournament data, say so plainly; suggest the user's match log (`opp_deck`) as their local meta
 - Local events can differ from published results — say so when the event tier is local

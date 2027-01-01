@@ -143,6 +143,34 @@ class TestTurnAndCoverage(unittest.TestCase):
         self.assertIn(a[1], (0.0, 0.5, 1.0))
 
 
+class TestCommandsAndInput(unittest.TestCase):
+    def test_second_copy_of_a_command_reaches_the_trash(self):
+        # GD01-118 draws, so it can draw another copy of itself
+        cmd = {"no": "GD01-118", "name": "C", "type": "COMMAND", "lv": 1, "cost": 1, "ap": None, "hp": None, "link": [],
+               "keywords": [], "traits": [], "has_effect": True, "triggers": []}
+        for hand, trash, deck in ((2, 1, 0), (1, 0, 3), (3, 0, 5)):
+            g = Game({**CARDS, "GD01-118": cmd}, random.Random(1))
+            P = g.p[0]
+            P.deck, P.hand = ["U1"] * 20 + ["GD01-118"] * deck, ["GD01-118"] * hand
+            P.trash, P.shields = ["GD01-118"] * trash, ["U1"] * 6
+            g.p[1].deck, g.p[1].shields = ["U1"] * 20, ["U1"] * 6
+            P.res = P.avail = 5
+            g.turn, g.active = 3, 0
+            g.play_cards(0)
+            self.assertLess(P.avail, 5)
+            self.assertEqual((P.hand + P.trash + P.deck).count("GD01-118"), hand + trash + deck)
+
+    def test_vs_accepts_the_name_as_tables_print_it(self):
+        saved = effect_sim.load_decklists
+        effect_sim.load_decklists = lambda cards, since, kind: [{"main": {"BIG": 50}}]
+        try:
+            cards = {"BIG": {**CARDS["BIG"], "color": "Blue"}}
+            for text in ("Blue | BIG", "Blue / BIG"):
+                self.assertEqual(len(effect_sim.opponent_pools(cards, [text], "", 2)), 1, text)
+        finally:
+            effect_sim.load_decklists = saved
+
+
 class TestEffectScorer(unittest.TestCase):
     def test_paired_scores_in_range_and_repeatable(self):
         deck = {"U1": 30, "BIG": 10, "P1": 10}

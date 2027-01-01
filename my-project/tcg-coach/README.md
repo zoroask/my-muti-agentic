@@ -126,7 +126,7 @@ Icons mark function: 👑 main agent, 🛑 blocking gate, 🔄 sync, 🔍 read-o
 ### 🛠️ Skills (`claude-config/skills/<name>/SKILL.md`)
 
 - **tcg-prep-standards** — shared rules: event context, fair play, evidence, write limits.
-- **gundam-gcg-rag** — the four workflows: card search, card analysis, meta, counter-deck.
+- **gundam-gcg-rag** — the five workflows: card search, card analysis, meta, counter-deck, deck optimization.
 - **long-context-lost-in-the-middle** — A/B/C context layout (copied from my-muti-agentic).
 
 Triggers: "prepare for a TCG tournament", "review my deck", "tcg meta", "matchup", "sideboard", "practice log", "gundam card", "find cards" (Thai triggers in `CLAUDE.md`).
@@ -142,10 +142,10 @@ Triggers: "prepare for a TCG tournament", "review my deck", "tcg meta", "matchup
 | `deck_stats.py` | Curve, colors, link coverage, hypergeometric opening odds |
 | `deck_math.py` / `deck_optimize.py` | Exact and simulated draw odds, meta-weighted win rates, swap optimisation (theory in `knowledge/gundam-gcg/deck-math.md`) |
 | `effect_sim.py` | Effect-aware games vs meta decklists (greedy AI, both seats, Wilson CI, effect coverage); also `deck_optimize.py --model effects` |
-| `log_stats.py` | Win rates per matchup, play/draw, G1 vs post-side, misplay groups |
+| `log_stats.py` | Win rates per matchup, play/draw, G1 vs post-side, misplay groups (keyword hint); reports log rows it cannot count |
 | `collect_meta.py` | Collect new tournament decklists from TopDecks HQ and Egman (one request each) |
-| `card_usage.py` / `archetypes.py` / `meta_table.py` | Usage stats (`--current`), archetype grouping (colors + main Unit), meta table with STALE / LOW CONFIDENCE flags |
-| `make_plan.py` | Prep-plan skeleton up to the event date (`--write` after approval) |
+| `card_usage.py` / `archetypes.py` / `meta_table.py` | Usage stats (`--current`), archetype grouping (colors + main Unit), meta table with STALE / PART STALE / LOW CONFIDENCE flags |
+| `make_plan.py` | Prep-plan skeleton up to the event date (`--priority` fills the top 3; `--write` after approval; never replaces a plan without `--overwrite`) |
 | `analysis_schema.py` / `mark_stale.py` / `batch_targets.py` | Analysis cache: validate + save, mark stale, list cards worth pre-analysing |
 | `refresh_cards.py` / `verify_cards.py` | Download or refresh card data; spot-check against the live site |
 | `export_sets.py` / `rag_index.py` / `build_db.py` / `rebuild_all.py` | 🔄 Rebuild generated files |

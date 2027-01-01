@@ -87,10 +87,17 @@ def main() -> int:
     ap.add_argument("--key", action="append", default=[], help="comma-separated card numbers counted as one group")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
+    path = Path(args.deck)
+    if not path.exists():
+        print(f"No such file: {path}", file=sys.stderr)
+        return 2
     cards, fmt = common.load_cards(), common.load_format()
-    deck = common.parse_decklist(Path(args.deck).read_text(encoding="utf-8"), cards)
+    deck = common.read_deck(path, cards)
+    size, have = fmt["deck"]["main_size"], sum(deck["main"].values())
+    if have != size:
+        print(f"[!] Main deck has {have} cards; the odds below assume {size}. Run deck_check.py first.", file=sys.stderr)
     keys = [[x.strip().upper() for x in k.split(",") if x.strip()] for k in args.key]
-    s = stats(deck, cards, keys, fmt["deck"]["main_size"])
+    s = stats(deck, cards, keys, size)
     if args.json:
         print(json.dumps(s, indent=2, ensure_ascii=False))
         return 0
