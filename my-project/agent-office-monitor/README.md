@@ -29,7 +29,7 @@ Session id and title, agent name, the short task name of an agent call, state an
 - It shows only sessions of this project that run **on the same computer** as the server. Cloud sessions do not appear.
 - A session that was open before the hook was added appears after a restart of that session.
 - The page cannot see that a session was closed. Press **Remove** on its row, or wait a day.
-- After a new agent cluster is added, give it a room in `ROOMS` in `office.py`; a test fails until then.
+- After a new agent cluster is added, give it a room in `ROOMS` in `office.py`; a test fails until then. A cluster with more than 9 agents on its floor can get a second room in `SECOND_ROOM`.
 
 ## Tests
 

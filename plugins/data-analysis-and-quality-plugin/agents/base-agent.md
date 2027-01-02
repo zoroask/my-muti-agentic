@@ -87,7 +87,7 @@ Defensive-security and reverse-engineering **learning** agents. All follow the `
 
 ## Not Shipped in This Plugin
 
-The source library also has a Learning Manager and a Reviewer-anything cluster (Thai-Doc and Web-Review). They need scripts this plugin does not include, so never route work to them.
+The source library also has a Learning Manager and a Reviewer-anything cluster (Thai-Doc, Web-Review and Presentation-Review). They need scripts this plugin does not include, so never route work to them.
 
 ## Environment
 

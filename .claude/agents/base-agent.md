@@ -74,14 +74,16 @@ Builds Godot 4 games (GDScript, top-down pixel art) in `my-project/<game>/`, one
 - **Game UI Coder** (`game-ui-sub-agent.md`) — Sub Agent: HUD, hotbar, inventory screen, dialogue, menus
 - **Game Reviewer** (`game-reviewer-sub-agent.md`) — Sub Agent: read-only PASS/FAIL review of game files
 
-## Reviewer-anything Cluster (`thaidoc-*`, `webreview-*`)
+## Reviewer-anything Cluster (`thaidoc-*`, `webreview-*`, `presreview-*`)
 
-Two read-only front doors with code evidence checks and one cross-check round.
+Three read-only front doors with code evidence checks and one cross-check round.
 
 - **Thai-Doc Lead** (`thaidoc-lead-main-agent.md`) — Main Agent: reviews a Thai document or web page with the three readers below
 - **Thai-Doc Reader (Content)** (`thaidoc-reader-content-sub-agent.md`), **(Facts)** (`thaidoc-reader-facts-sub-agent.md`), **(Language)** (`thaidoc-reader-language-sub-agent.md`) — Sub Agents
 - **Web-Review Lead** (`webreview-lead-main-agent.md`) — Main Agent: reviews one web page with the four reviewers below
 - **Web Reviewer (UX & Accessibility)** (`webreview-ux-a11y-sub-agent.md`), **(Content)** (`webreview-content-sub-agent.md`), **(Technical & SEO)** (`webreview-tech-seo-sub-agent.md`), **(Trust & Conversion)** (`webreview-trust-sub-agent.md`) — Sub Agents
+- **Presentation-Review Lead** (`presreview-lead-main-agent.md`) — Main Agent: reviews a slide deck and its speaker script with the two reviewers below
+- **Presentation Reviewer (Slides)** (`presreview-slides-sub-agent.md`), **(Speech)** (`presreview-script-sub-agent.md`) — Sub Agents
 
 ## Security Learning Cluster — Defensive & Learning Personas (`security-*-agent.md`)
 

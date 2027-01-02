@@ -27,7 +27,7 @@ CLUSTERS = [
 ]
 # File-name prefix → cluster id; the first match wins.
 PREFIX = [
-    ("dqa-", "dqa"), ("game-", "game"), ("thaidoc-", "reviewer"), ("webreview-", "reviewer"),
+    ("dqa-", "dqa"), ("game-", "game"), ("thaidoc-", "reviewer"), ("webreview-", "reviewer"), ("presreview-", "reviewer"),
     ("pipeline-", "webapp"), ("automation-", "automation"), ("python-automation-", "automation"),
     ("security-", "security"), ("rea-", "rea"), ("pa-right-hand-", "audit"),
     ("project-manager-", "projects"), ("design-lead-", "projects"),

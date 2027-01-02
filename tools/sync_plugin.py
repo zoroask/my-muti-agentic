@@ -49,6 +49,9 @@ REVIEWER_AGENTS = {
     "webreview-tech-seo-sub-agent.md",
     "webreview-trust-sub-agent.md",
     "webreview-ux-a11y-sub-agent.md",
+    "presreview-lead-main-agent.md",
+    "presreview-script-sub-agent.md",
+    "presreview-slides-sub-agent.md",
 }
 
 # (source dir, plugin dir, recursive, excluded names). Paths are relative to ROOT.
@@ -64,14 +67,15 @@ MAPPINGS = [
             "full-audit-and-testing.md",
             "list-my-command.md",
             "review-lessons.md",  # needs scripts/lessons_queue.py
-            "review-thai-doc.md",  # these two need scripts/ too
+            "review-thai-doc.md",  # these three need scripts/ too
+            "review-presentation.md",
             "review-website.md",
             "run-agents.md",
             "tcg.md",
             "update-detail-project.md",
         },
     ),
-    (".claude/skills", "skills", True, {"code-map", "thai-doc-review", "web-review"}),  # needs scripts/, which the plugin does not ship
+    (".claude/skills", "skills", True, {"code-map", "thai-doc-review", "web-review", "presentation-review"}),  # needs scripts/, which the plugin does not ship
 ]
 HOOKS = ["env_guard.py", "syntax_check.py"]
 

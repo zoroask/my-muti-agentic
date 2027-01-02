@@ -2,7 +2,7 @@
 
 Reusable prompt skills for this project.
 
-> Note: each skill lives at `.claude/skills/<name>/SKILL.md` with `name` and `description` frontmatter, so Claude Code discovers it natively and it can be invoked as `/<name>`. A row's `<name>.md` below refers to that folder.
+> Note: each skill lives at `.claude/skills/<name>/SKILL.md` with `name` and `description` frontmatter, so Claude Code discovers it natively and it can be invoked as `/<name>`. A row's `<name>.md` below refers to that folder. Skills that need the source repo's `scripts/` are not shipped and not listed.
 
 ## Available Skills
 

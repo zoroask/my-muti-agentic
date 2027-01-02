@@ -34,16 +34,25 @@ MAX_BODY = 64 * 1024
 ROOMS = {
     "audit": ("audit", 1), "rea": ("other", 1),
     "library": ("design", 2), "projects": ("content", 2), "dqa": ("data", 2),
-    "webapp": ("web", 3),
+    "webapp": ("web", 3), "presentation": ("review", 3),
     "automation": ("automation", 4),
     "game": ("game", 5),
     "reviewer": ("review", 6),
     "security": ("security", 7),
 }
+# A cluster with too many agents for one floor: agents whose name starts with the word move to a room of their own.
+# cluster id -> (start of the agent name, room id, room name)
+SECOND_ROOM = {"reviewer": ("Presentation", "presentation", "Presentation Review")}
 
 
 def roster() -> dict:
     data = office_roster.roster()
+    for cluster, (start, room, label) in SECOND_ROOM.items():
+        moved = [a for a in data["agents"] if a["cluster"] == cluster and a["name"].startswith(start)]
+        for agent in moved:
+            agent["cluster"] = room
+        if moved:
+            data["clusters"].append({"id": room, "name": label})
     missing = [c["id"] for c in data["clusters"] if c["id"] not in ROOMS]
     if missing:
         raise SystemExit(f"no room for cluster {', '.join(missing)}: add it to ROOMS in {Path(__file__).name}")

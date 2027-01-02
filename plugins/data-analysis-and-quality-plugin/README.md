@@ -35,6 +35,6 @@ Plugin names are namespaced, e.g. `/data-analysis-and-quality-plugin:focus-proje
 
 - The source repo's `CLAUDE.md`, memory, agent lessons, `agent_runtime/`, `scripts/` and personal settings
 - Every hook except the two above, such as `path_guard.py` (machine-specific), `commit_gate.py`, `auto_mode.py`, the agent-index and lessons hooks, and the Windows notification hooks
-- 10 repo-only commands: `auto-process`, `commit-push-github`, `full-audit-and-testing`, `list-my-command`, `review-lessons`, `review-thai-doc`, `review-website`, `run-agents`, `tcg` and `update-detail-project`
-- 3 skills that need `scripts/`: `code-map`, `thai-doc-review` and `web-review`
-- 10 agents that need `scripts/`: the Learning Manager, and the Thai-Doc (4) and Web-Review (5) agents
+- 11 repo-only commands: `auto-process`, `commit-push-github`, `full-audit-and-testing`, `list-my-command`, `review-lessons`, `review-presentation`, `review-thai-doc`, `review-website`, `run-agents`, `tcg` and `update-detail-project`
+- 4 skills that need `scripts/`: `code-map`, `presentation-review`, `thai-doc-review` and `web-review`
+- 13 agents that need `scripts/`: the Learning Manager, and the Thai-Doc (4), Web-Review (5) and Presentation-Review (3) agents

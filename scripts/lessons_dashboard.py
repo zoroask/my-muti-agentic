@@ -55,6 +55,7 @@ CLUSTERS: tuple[tuple[str, str], ...] = (
     ("game-", "Game"),
     ("thaidoc-", "Reviewer-anything"),
     ("webreview-", "Reviewer-anything"),
+    ("presreview-", "Reviewer-anything"),
     ("automation-", "Automation"),
     ("python-automation-", "Automation"),
     ("security-", "Security"),

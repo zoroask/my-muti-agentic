@@ -29,6 +29,7 @@ CLUSTERS = [
     ("Security", ("security-",)),
     ("Design", ("design-",)),
     ("DQA", ("dqa-",)),
+    ("Reviewer-anything", ("thaidoc-", "webreview-", "presreview-")),
     ("Routing", ("project-manager-", "rea-lead-")),
 ]
 CORE = "Library core"
