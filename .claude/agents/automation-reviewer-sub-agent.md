@@ -34,7 +34,7 @@ Give an independent, evidence-based verdict on automation scripts. You read; you
 
 ## Output Format
 
-Return exactly one of:
+Return exactly one of these. The `Lesson candidates:` line is the only text allowed after it:
 
 - `REVIEW PASS — no issues found`
 - `REVIEW FAIL` followed by one finding per line:

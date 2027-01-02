@@ -1,6 +1,6 @@
 {
   "name": "data-analysis-and-quality-plugin",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Multi-agent library: architecture, audit, automation, web app, game, design, security-learning and data-quality agents, with their skills, commands and safety hooks.",
   "author": {
     "name": "zoroask"

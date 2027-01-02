@@ -30,7 +30,7 @@ For EACH file use this exact block — no extra text between blocks:
 - Use Pydantic v2 models for request/response schemas
 - Include in-memory storage (`dict`/`list`) for data — no database required unless explicitly asked
 - Implement ALL API endpoints listed in the plan — no skipping
-- Add a `requirements.txt` inside the `backend/` folder: `fastapi`, `uvicorn[standard]`, `pydantic`
+- Add a `requirements.txt` inside the `backend/` folder: `fastapi`, `uvicorn[standard]`, `pydantic`, each pinned as `package==x.y.z`
 - `main.py` must be runnable with: `uvicorn backend.main:app --reload`
 - Every file listed in `backend_files` of the plan must be generated
 - Do NOT add placeholder comments like `# TODO` or `# implement this`
