@@ -2,7 +2,7 @@ List all agents in the system with their roles, files, and current status.
 
 Steps:
 1. Read every file in `.claude/agents/`
-2. Read `agents/base-agent.md` in this plugin for documented design patterns and naming conventions
+2. Read `agents/base-agent.md` in this plugin for the Persona Roster and naming conventions
 
 Print a table like this:
 

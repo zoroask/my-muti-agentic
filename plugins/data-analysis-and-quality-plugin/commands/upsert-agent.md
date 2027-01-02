@@ -8,15 +8,16 @@ First ask the user: "Do you want to **ADD** a new agent or **UPDATE** an existin
 
 1. **Read** an existing `.claude/agents/<name>.md` (e.g. `pipeline-reviewer-sub-agent.md`) as a template for frontmatter and structure
 2. **Ask** the user: agent name, role, when it should be invoked, what context/tools it needs
-3. **Create** `.claude/agents/<kebab-name>.md`:
+3. **Create** `.claude/agents/<kebab-name>-main-agent.md` (coordinates a cluster) or `<kebab-name>-sub-agent.md` (one focused job):
    ```
    ---
    name: <Display Name>
    description: <when to invoke this agent, in third person>
    model: sonnet
+   tools: [Read, Glob, Grep]   <omit only when the agent needs every tool>
    ---
 
-   <system prompt: role, deep project knowledge, behavioral rules>
+   <system prompt: `**Role:** Main Agent — ...` or `**Role:** Sub Agent — ...`, deep project knowledge, output format, behavioral rules>
    ```
    Description field guidance — the description drives agent routing; get it right at creation:
    - Under-triggering (too narrow): "Use when debugging Python syntax errors" — too few triggers; the person won't think to invoke it at the right moment

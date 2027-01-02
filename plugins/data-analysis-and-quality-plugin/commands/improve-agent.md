@@ -9,5 +9,5 @@ Steps:
 5. Propose a specific rewrite of the relevant section
 6. Show a diff (before vs after) and explain the reasoning
 7. Ask the user to confirm before applying
-8. On confirmation: update the system prompt body in `.claude/agents/<name>.md` (leave frontmatter untouched unless the role itself changed)
+8. On confirmation: update the system prompt body in `.claude/agents/<name>.md` (leave frontmatter untouched unless the role itself changed), then update any copy or index of the agent the project keeps (in the library repo: `python tools/sync_plugin.py --write`; fix a `MANUAL` line by hand)
 9. Suggest invoking the agent with a sample task to verify the improvement

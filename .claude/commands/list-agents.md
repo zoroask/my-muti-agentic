@@ -2,7 +2,7 @@ List all agents in the system with their roles, files, and current status.
 
 Steps:
 1. Read every file in `.claude/agents/`
-2. Read `docs/agent-workflow.md` for documented design patterns and naming conventions
+2. Read the Persona Roster in `.claude/agents/base-agent.md`, and `docs/agent-workflow.md` for the naming conventions
 
 Print a table like this:
 
@@ -18,5 +18,5 @@ AGENT REGISTRY
 
 Flag any agent that:
 - Has a `.md` file with a missing or empty frontmatter `description`
-- Is documented in `docs/agent-workflow.md` or `CLAUDE.md` but has no corresponding `.md` file in `.claude/agents/`
-- Exists as a `.md` file but is not mentioned in `docs/agent-workflow.md`
+- Is named in the Persona Roster or `CLAUDE.md` but has no corresponding `.md` file in `.claude/agents/`
+- Exists as a `.md` file but is not in the Persona Roster of `base-agent.md`

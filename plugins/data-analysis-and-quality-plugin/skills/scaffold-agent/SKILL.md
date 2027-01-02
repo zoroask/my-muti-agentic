@@ -14,13 +14,16 @@ Create a new agent definition from scratch.
    - When should it be invoked?
    - What context or tools does it need?
 
-2. Generate `.claude/agents/<kebab-name>.md` with frontmatter + system prompt body:
+2. Generate `.claude/agents/<kebab-name>-main-agent.md` (coordinates a cluster) or `<kebab-name>-sub-agent.md` (one focused job) with frontmatter + system prompt body:
 ```
 ---
 name: <Display Name>
 description: <when to invoke this agent, in third person>
 model: sonnet
+tools: [Read, Glob, Grep]   <omit only when the agent needs every tool>
 ---
 
-<role, deep project knowledge, behavioral rules>
+<`**Role:** Main Agent — ...` or `**Role:** Sub Agent — ...`, deep project knowledge, output format, behavioral rules>
 ```
+
+3. Test it with a sample task and review its output.

@@ -1,7 +1,7 @@
 # Agent Improvement Workflow
 
 ## What an Agent Is
-An agent in this project is a `.claude/agents/<kebab-name>.md` file: YAML frontmatter (`name`, `description`, `model`) followed by a system prompt body. The `.md` file is the complete, sole definition — there is no corresponding Python class.
+An agent in this project is a `.claude/agents/<kebab-name>.md` file: YAML frontmatter (`name`, `description`, `model`, and an optional `tools` list) followed by a system prompt body. The `.md` file is the complete, sole definition — there is no corresponding Python class.
 
 ---
 
@@ -31,11 +31,16 @@ Use `/upsert-agent`, or follow these steps manually:
 name: My Agent
 description: One-line description of role and when to invoke it
 model: sonnet
+tools: [Read, Glob, Grep]   <omit only when the agent needs every tool>
 ---
 
-<System prompt: role, rules, expected input, expected output, constraints>
+<System prompt: `**Role:**` line, rules, expected input, expected output, constraints>
+
+## Lessons
+- Your lessons file is `.claude/lessons/<file name>.md`. Read it before work when you have the Read tool; otherwise use the lessons your caller put in the brief. A missing file means no lessons yet.
+<then the other lines of the block, copied unchanged from an existing agent>
 ```
-Save as `.claude/agents/<kebab-name>.md`.
+Save as `.claude/agents/<kebab-name>-main-agent.md` or `<kebab-name>-sub-agent.md`. The audit reports a persona without `## Lessons`.
 
 ### Step 2 — Define its contract
 State clearly in the system prompt:
@@ -43,8 +48,8 @@ State clearly in the system prompt:
 - What output it produces and in what format (plain text, JSON with a specific schema, file blocks, etc.)
 - Any hard constraints or things it must never do
 
-### Step 3 — Verify discovery
-Any `.claude/agents/*.md` file is automatically available as a subagent — no separate registration step is needed.
+### Step 3 — Verify discovery and wiring
+Any `.claude/agents/*.md` file is automatically available as a subagent. The rosters, the plugin copy and the monitor page do not follow by themselves: do the Wiring step of `/upsert-agent`.
 
 ### Naming convention: main agent vs. sub agent
 Every persona (except `base-agent.md`) is filed as `<kebab-name>-main-agent.md` or `<kebab-name>-sub-agent.md`:
@@ -70,7 +75,7 @@ The `name:` frontmatter field does not change with this convention — it's stil
 | Hook | Trigger | Action |
 |---|---|---|
 | `PreToolUse` (Write/Edit/Read/NotebookEdit/Glob/Grep/Bash/PowerShell) | Before any file is read, written, edited, searched, or a shell command runs | Runs `path_guard.py` — blocks access outside the project folder |
-| `PreToolUse` (Bash/PowerShell) | Before any Bash or PowerShell command runs | Runs `env_guard.py` — blocks git commands that would force-add, commit, or push a `.env`-style file |
+| `PreToolUse` (Bash/PowerShell) | Before any Bash or PowerShell command runs | Runs `env_guard.py` — blocks git commands that would force-add, commit, or push a `.env`-style file; untracking a tracked one is allowed |
 | `PreToolUse` (Bash/PowerShell) | Before a `git commit` runs | Runs `commit_gate.py` — audit and tests; blocks the commit on failure |
 | `UserPromptExpansion`, `UserPromptSubmit`, `PreToolUse`, `SubagentStart`, `SubagentStop` | During `/auto-process` | Runs `auto_mode.py` — enforces its Guardrails and counts sub-agent calls |
 | `PostToolUse` (Write/Edit/Bash/PowerShell) | After an agent, command or skill changes | Runs `agent_graph_sync.py` — rebuilds `.claude/agent-graph.md`; never blocks |

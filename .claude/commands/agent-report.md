@@ -2,7 +2,7 @@ Generate a full audit report of all agents in the system.
 
 Steps:
 1. Read every file in `.claude/agents/`
-2. Read `docs/agent-workflow.md` for documented design intent
+2. Read `.claude/agents/base-agent.md` (shared contract and Persona Roster) and `docs/agent-workflow.md` (how personas are written)
 
 Produce a structured report covering:
 
