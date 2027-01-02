@@ -67,6 +67,20 @@ UNRESOLVED = re.compile(
 WINDOWS_ABS = re.compile(r"^(?:[A-Za-z]:[\\/]|\\\\)")
 # \\?\C:\x means C:\x, and \\?\UNC\host\share means \\host\share.
 DEVICE_PREFIX = re.compile(r"^\\\\[?.]\\(UNC\\)?", re.IGNORECASE)
+# A literal POSIX path under a system top-level folder, checked only off
+# Windows. Listing the folders keeps slash commands (/list-skills), closing HTML
+# tags (</div>) and regex text from being read as paths. It must start a shell
+# word (start, space, quote, =, <, >, (, backtick, |, ; or &), so URLs and
+# in-word slashes (s/etc/x/) are not matched. A closing tag (</var>) is not a path.
+POSIX_SYSTEM = re.compile(
+    r"(?<![^\s\"'=<>(`|;&])(?!(?<=<)/\w+>)"
+    r"/(?:etc|root|home|usr|var|opt|proc|sys|mnt|srv|boot|run|tmp|dev|Users)"
+    r"(?=[/\s\"'<>|;,)`]|$)[^\s\"'<>|;,)`]*"
+)
+# Standard streams and program folders a command may name without reaching
+# project data. Anything else under the folders above is blocked.
+POSIX_EXEMPT = ("/dev/null", "/dev/stdin", "/dev/stdout", "/dev/stderr", "/dev/tty")
+POSIX_EXEMPT_DIRS = ("/usr/bin/", "/usr/local/bin/")
 
 
 def block(path, reason):
@@ -164,10 +178,22 @@ def shell_paths(command):
     path, or a `cd` into another directory all defeat it. It exists to catch
     the careless case; do not read it as containment, and do not rely on it
     when deciding whether reaching outside the project is safe.
+
+    Windows drive and UNC paths are found on every OS; POSIX paths under the
+    system folders in POSIX_SYSTEM only off Windows.
     """
     if not isinstance(command, str):
         return []
-    return [match.group(0).rstrip(".,;:)") for match in LITERAL_ABS.finditer(command)]
+    found = [match.group(0).rstrip(".,;:)") for match in LITERAL_ABS.finditer(command)]
+    if os.name != "nt":
+        for match in POSIX_SYSTEM.finditer(command):
+            path = match.group(0).rstrip(".,;:)")
+            # Normalise first, so /usr/bin/../../etc is not read as a program path.
+            norm = os.path.normpath(path)
+            if norm in POSIX_EXEMPT or (norm + "/").startswith(POSIX_EXEMPT_DIRS):
+                continue
+            found.append(path)
+    return found
 
 
 def main():

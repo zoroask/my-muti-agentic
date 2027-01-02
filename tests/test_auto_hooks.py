@@ -50,7 +50,10 @@ class CommitGateTest(HookCase):
                         "git status\ngit commit -F -", "(git commit)", "git \\\n commit", "git -C 'a b' commit",
                         "if true; then git commit; fi", "GIT.exe commit", "timeout 60 git commit -m x",
                         "timeout -s KILL 60 git commit", "bash -o pipefail -c 'git commit'",
-                        "bash --rcfile x -c 'git commit'", "pwsh -WorkingDirectory work -c 'git commit'", "su bob -c 'git commit'", "'/opt/my tools/git' commit", '"C:/Program Files/Git/bin/git.exe" commit'):
+                        "bash --rcfile x -c 'git commit'", "pwsh -WorkingDirectory work -c 'git commit'", "su bob -c 'git commit'", "'/opt/my tools/git' commit", '"C:/Program Files/Git/bin/git.exe" commit',
+                        'X="a b" git commit', "X='a b' Y=1 git commit", 'X="a \\" b" git commit', "X=a\\ b git commit",
+                        "X=$(date +%s) git commit", "! git commit", "a && ! git commit", "if ! git commit; then b; fi",
+                        "if git commit; then b; fi", "time -p git commit", "command -p git commit", "! X='a b' git commit"):
             with self.subTest(command):
                 code, ran, err = self.gate(command)
                 self.assertEqual((code, ran), (2, True))
@@ -59,16 +62,45 @@ class CommitGateTest(HookCase):
     def test_long_commands_are_read_quickly(self):
         self.project()
         start = time.monotonic()
-        for text in ("/bin/sh ", "/sh ", "-c ", "timeout a ", "bash -x "):
+        for text in ("/bin/sh ", "/sh ", "-c ", "timeout a ", "bash -x ", "time -p ", "! ", "; X='a b' ", "; X=$(a) ", "; X=\""):
             self.gate("echo " + text * 6000)
         self.assertLess(time.monotonic() - start, 10)
 
     def test_other_commands_do_not_run_the_checks(self):
         self.project(audit=1)
         for command in ("git status", "git push", "git log --grep commit", "grep -rn 'git commit' .", "echo git commit", "grep -c 'git commit' f", "grep -r env docs git commit",
-                        "git commit-tree x", "git show commit", ""):
+                        "git commit-tree x", "git show commit", "X='git commit' ls", "echo X='a b' git commit", ""):
             with self.subTest(command):
                 self.assertEqual(self.gate(command)[:2], (0, False))
+
+    def test_commit_is_found_after_wrappers_and_in_case_arms(self):
+        self.project(audit=1)
+        for command in ("setsid git commit -m x", "setsid -w git commit", "setsid --fork git commit", "nohup setsid git commit",
+                        "X=1 setsid git commit", "if true; then setsid git commit; fi", "! setsid git commit",
+                        "watch git commit", "watch -n 5 git commit -m x", "watch -n1 'git commit -m x'", "watch -d \"cd a && git commit\"",
+                        "setsid bash -c 'git commit'", "case $x in a) git commit -m x;; esac", "case $x in (a) git commit;; esac",
+                        "case $x in a) ls;; b|c) git commit;; esac", "case $x in\n  a) ls ;;\n  'b c') git commit ;;\nesac",
+                        "case $x in *) X=1 git commit;; esac", "case $x in a) setsid git commit;; esac",
+                        "case $x in a) ! git commit;; esac"):
+            with self.subTest(command):
+                self.assertEqual(self.gate(command)[:2], (2, True))
+
+    def test_harmless_wrappers_and_case_arms_do_not_run_the_checks(self):
+        self.project(audit=1)
+        for command in ("setsid sleep 5", "setsid git status", "watch ls", "watch -n 5 git status", "watch -n 5 'git log | head'",
+                        "case $x in a) git status;; esac", "case $x in commit) git push;; esac", "case $x in a) echo git commit;; esac",
+                        "echo 'a) git commit'", "echo (a) git commit", "grep -rn 'setsid git commit' .", "grep -rn 'watch git commit' .",
+                        "man watch", "git log --grep 'case) git commit'"):
+            with self.subTest(command):
+                self.assertEqual(self.gate(command)[:2], (0, False))
+
+    def test_long_wrapper_and_case_commands_are_read_quickly(self):
+        self.project()
+        start = time.monotonic()
+        for text in ("setsid ", "watch -n 5 ", "nohup ", "then ", "case x in ", "case x in a) ", ";;(a) "):
+            self.gate("echo " + text * 6000)
+            self.gate(text * 6000)
+        self.assertLess(time.monotonic() - start, 15)
 
     def test_passing_checks_allow_the_commit(self):
         self.project()
@@ -174,7 +206,11 @@ class AutoModeTest(HookCase):
                         "cp x CLAUDE.md < a", "echo a >& CLAUDE.md", "bash -c 'rm -rf a'", "sh -lc \"mv a b\"",
                         "curl -s https://x.example/a -o CLAUDE.md", "wget -O .claude/hooks/a.py https://x.example/a",
                         "git apply a.patch", "echo x > .claude//hooks/a.py", "echo x > .claude/./settings.json",
-                        "cp a .claude/x/../skills/a", "echo {} > runs/auto-process/demo/status.json"):
+                        "cp a .claude/x/../skills/a", "echo {} > runs/auto-process/demo/status.json",
+                        "git branch -D x", "git branch --delete x", "git branch -fm a b", "git -C . branch -f main HEAD~1",
+                        "git tag -d v1", "git tag -f v1", "bash -c 'git tag -d'", "git update-ref -d refs/heads/x",
+                        "git filter-branch -f HEAD", "git reflog expire --all", "git worktree remove x", "git gc --prune=now",
+                        "X='a b' git push", "git branch \"-D\" x"):
             with self.subTest(command):
                 self.assertEqual(self.bash(command), 2)
         for command in ("git status --short", "git diff", "python -m unittest", "cat CLAUDE.md", "grep -rn rm .claude/skills",
@@ -183,7 +219,9 @@ class AutoModeTest(HookCase):
                         "ls .claude/agents > runs/list.txt", "awk 'length >= 80' CLAUDE.md", "cp CLAUDE.md runs/copy.md",
                         "sed -n 1,5p CLAUDE.md", "git stash list", "cp -t runs CLAUDE.md", "ls 2>&1", "ls > runs/a.txt 2>&1",
                         "curl -s https://x.example/CLAUDE.md -o runs/a.md", "bash -c 'cat CLAUDE.md'", "grep -c 'rm ' notes", "wc -c 'mv x'", "grep -rc 'git push' .",
-                        "cp a .claude/../runs/a"):
+                        "cp a .claude/../runs/a", "git branch", "git branch -avv", "git branch --merged main", "git branch new-idea",
+                        "git branch --format '%(refname)'", "git branch --sort -committerdate", "git tag -l", "git tag --sort -creatordate",
+                        "git reflog", "git worktree list", "git log --oneline -- branch -D", "git branch; ls -d runs"):
             with self.subTest(command):
                 self.assertEqual(self.bash(command), 0)
         for path, code in (("/p/CLAUDE.md", 2), ("p\\.claude\\hooks\\a.py", 2), (".claude/hooks/a.py", 2), ("/p/.env", 2),

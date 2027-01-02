@@ -201,6 +201,139 @@ class EnvGuardTests(unittest.TestCase):
         self.assertEqual(code, BLOCKED)
         self.assertIn(".env.local", stderr)
 
+    def test_env_in_a_thai_named_folder_is_blocked(self):
+        folder = self.root / "\u0e40\u0e2d\u0e01\u0e2a\u0e32\u0e23 a"
+        folder.mkdir()
+        (folder / ".env").write_text("TOKEN=x\n", encoding="utf-8")
+        self.assertEqual(run_hook("git add -f .", self.root)[0], BLOCKED)
+        git(self.root, "add", "-f", str(folder / ".env"))
+        self.assertEqual(run_hook("git commit -m x", self.root)[0], BLOCKED)
+
+    def test_env_inside_a_wholly_ignored_folder_is_blocked(self):
+        """git status shows only `runs/`, so the secret inside must be listed another way."""
+        (self.root / ".gitignore").write_text(".env\nruns/\n", encoding="utf-8")
+        folder = self.root / "runs" / "deep"
+        folder.mkdir(parents=True)
+        (folder / "note.txt").write_text("x\n", encoding="utf-8")
+        self.assertEqual(run_hook("git add -f runs", self.root)[0], ALLOWED)
+        (folder / ".env").write_text("TOKEN=x\n", encoding="utf-8")
+        for command in ("git add -f runs", "git add -f . && git commit -qm x", "git add --force runs/",
+                        "git add -Af", "git add -f . && git commit -qm x && git push"):
+            with self.subTest(command):
+                code, stderr = run_hook(command, self.root)
+                self.assertEqual(code, BLOCKED)
+                self.assertIn("runs/deep/.env", stderr)
+        self.assertEqual(run_hook("git add app.py", self.root)[0], ALLOWED)
+
+    def test_other_spellings_of_a_force_add_are_blocked(self):
+        self.add_secret()
+        for command in ("git add -Af", "git add -fA .", "git stage -f .", "git -C . add -f .", "git add --forc .",
+                        "git -c a=b add . --force", "timeout 60 git add -f .", "git add \"-f\" ."):
+            with self.subTest(command):
+                self.assertEqual(run_hook(command, self.root)[0], BLOCKED)
+        for command in ("git add -A", "git add -u .", "git add app.py && ls -f", "git -C . status"):
+            with self.subTest(command):
+                self.assertEqual(run_hook(command, self.root)[0], ALLOWED)
+
+    def test_commit_with_global_options_is_checked(self):
+        self.add_secret()
+        git(self.root, "add", "-f", ".env")
+        for command in ("git -C . commit -m x", "git -c a=b commit -m x", "git --no-pager push"):
+            with self.subTest(command):
+                self.assertEqual(run_hook(command, self.root)[0], BLOCKED)
+
+    def test_a_force_flag_at_the_end_of_a_group_is_blocked(self):
+        self.add_secret()
+        for command in ("(git add -Af)", "(cd . && git add -fA)", "x=$(git add . -Af)", "`git add -Af`", "(git add . --forc)",
+                        "git add . -Af>log", "(git add -Af .env)", "setsid git add -Af", "case a in a) git add -Af;; esac"):
+            with self.subTest(command):
+                self.assertEqual(run_hook(command, self.root)[0], BLOCKED)
+        for command in ("(git add -A)", "(git add -u .)", "(git add app.py) && ls -f", "`git add app.py`"):
+            with self.subTest(command):
+                self.assertEqual(run_hook(command, self.root)[0], ALLOWED)
+
+    # --- a tracked .env: untracking passes, every other change is blocked -
+
+    def track_secret(self, name=".env"):
+        (self.root / name).write_text("TOKEN=dummy\nA=1\nB=2\nC=3\n", encoding="utf-8")
+        git(self.root, "add", "-f", name)
+        git(self.root, "commit", "-q", "-m", "tracked by mistake")
+
+    def test_untracking_a_tracked_env_is_allowed(self):
+        self.track_secret()
+        git(self.root, "rm", "-q", "--cached", ".env")
+        self.assertTrue((self.root / ".env").exists())
+        for command in ("git commit -m untrack", "git commit -qm 'stop tracking .env' && git push", "git commit -F - <<'X'\nbody\nX",
+                        "(git commit --message 'a; b' --author 'A B <a@example.com>')", "git commit -m x 2>&1 | tail -1",
+                        'git commit -m "first line\nsecond; line"', "git push"):
+            with self.subTest(command):
+                self.assertEqual(run_hook(command, self.root)[0], ALLOWED)
+
+    def test_deleting_a_tracked_env_from_disk_is_allowed(self):
+        self.track_secret()
+        git(self.root, "rm", "-q", ".env")
+        for command in ("git commit -m gone", "git commit -m gone ."):
+            with self.subTest(command):
+                self.assertEqual(run_hook(command, self.root)[0], ALLOWED)
+
+    def test_a_commit_that_would_put_an_untracked_env_back_is_blocked(self):
+        """`git commit .` reads the files from disk, not from the index."""
+        self.track_secret()
+        git(self.root, "rm", "-q", "--cached", ".env")
+        for command in ("git commit -m x .", "git commit -m x .env", "git commit . -m x", "git commit -m x -- .env", "git commit -am x .",
+                        "git commit -mfirst .", "git commit -qmt .env", "git commit -uno -m x .", "git commit -m 'a; b' .","git commit -m x >log .", "git commit --pathspec-from-file=list -m x",
+                        "git -C . commit -qm x .", "git status; git commit -m x .", "git commit -m 'never closed"):
+            with self.subTest(command):
+                code, stderr = run_hook(command, self.root)
+                self.assertEqual(code, BLOCKED)
+                self.assertIn("put them back", stderr)
+
+    def test_modifying_a_tracked_env_is_blocked(self):
+        self.track_secret()
+        (self.root / ".env").write_text("TOKEN=dummy-2\n", encoding="utf-8")
+        git(self.root, "add", ".env")
+        self.assertEqual(run_hook("git commit -m x", self.root)[0], BLOCKED)
+
+    def test_renaming_or_copying_to_an_env_is_blocked(self):
+        (self.root / "settings.txt").write_text("TOKEN=dummy\nA=1\nB=2\nC=3\n", encoding="utf-8")
+        git(self.root, "add", "settings.txt")
+        git(self.root, "commit", "-q", "-m", "settings")
+        for renames in ("true", "false", "copies"):
+            git(self.root, "config", "diff.renames", renames)
+            for name in (".env", ".env.local"):
+                with self.subTest(f"rename to {name}, diff.renames={renames}"):
+                    git(self.root, "mv", "settings.txt", name)
+                    self.assertEqual(run_hook("git commit -m x", self.root)[0], BLOCKED)
+                    git(self.root, "reset", "-q", "--hard")
+            with self.subTest(f"copy, diff.renames={renames}"):
+                (self.root / ".env").write_bytes((self.root / "settings.txt").read_bytes())
+                git(self.root, "add", "-f", ".env")
+                self.assertEqual(run_hook("git commit -m x", self.root)[0], BLOCKED)
+                git(self.root, "reset", "-q", "--hard")
+
+    def test_untracking_one_env_while_adding_another_is_blocked(self):
+        self.track_secret()
+        git(self.root, "mv", ".env", ".env.local")
+        code, stderr = run_hook("git commit -m x", self.root)
+        self.assertEqual(code, BLOCKED)
+        self.assertIn(".env.local", stderr)
+
+    def test_a_project_in_a_subfolder_of_the_repo_is_checked_as_a_whole(self):
+        sub = self.root / "sub"
+        sub.mkdir()
+        self.add_secret()
+        self.assertEqual(run_hook("git add -f ..", sub)[0], BLOCKED)
+        self.track_secret()
+        git(self.root, "rm", "-q", "--cached", ".env")
+        self.assertEqual(run_hook("git commit -m x", sub)[0], ALLOWED)
+        self.assertEqual(run_hook("git commit -m x ..", sub)[0], BLOCKED)
+
+    def test_a_named_env_is_blocked_in_groups_and_odd_folders(self):
+        for command in ('git add -f "old (1)/.env"', "(git add -f .env)", "! git add -f .env",
+                        "if git add --force>log .env; then b; fi"):
+            with self.subTest(command):
+                self.assertEqual(run_hook(command, self.root)[0], BLOCKED)
+
     # --- fail-closed behaviour -------------------------------------------
 
     def test_unusable_repo_fails_closed_on_commit(self):
@@ -209,6 +342,36 @@ class EnvGuardTests(unittest.TestCase):
             code, stderr = run_hook("git commit -m x", Path(not_a_repo))
             self.assertEqual(code, BLOCKED)
             self.assertIn("failing closed", stderr)
+
+    def test_unusable_repo_fails_closed_in_every_checked_form(self):
+        with tempfile.TemporaryDirectory() as not_a_repo:
+            for command in ("git push", "git add -f .", "(git add -Af)", "setsid git -C . commit -m x"):
+                with self.subTest(command):
+                    code, stderr = run_hook(command, Path(not_a_repo))
+                    self.assertEqual(code, BLOCKED)
+                    self.assertIn("failing closed", stderr)
+
+    def test_without_a_project_variable_the_hook_uses_its_own_project(self):
+        """A copy of the hooks in another repo must check that repo, not a fixed path."""
+        hooks = self.root / ".claude" / "hooks"
+        hooks.mkdir(parents=True)
+        (hooks / "env_guard.py").write_bytes(HOOK.read_bytes())
+        environment = {k: v for k, v in os.environ.items() if k not in ("ENV_GUARD_ROOT", "CLAUDE_PROJECT_DIR")}
+
+        def code():
+            return subprocess.run([sys.executable, str(hooks / "env_guard.py")], capture_output=True, text=True, timeout=30,
+                                  input=json.dumps({"tool_input": {"command": "git commit -m x"}}), env=environment).returncode
+
+        self.assertEqual(code(), ALLOWED)
+        self.add_secret()
+        git(self.root, "add", "-f", ".env")
+        self.assertEqual(code(), BLOCKED)
+
+    def test_the_plugin_copy_has_the_same_rules(self):
+        """Only the fallback folder differs; the plugin ships without the other hooks."""
+        copy = registry.project_root() / "plugins" / "data-analysis-and-quality-plugin" / "hooks" / "env_guard.py"
+        ours, theirs = (path.read_text(encoding="utf-8").split("# Commands are cut into segments", 1)[1] for path in (HOOK, copy))
+        self.assertEqual(ours, theirs)
 
     # --- the gap this change closes --------------------------------------
 

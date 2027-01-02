@@ -21,6 +21,9 @@ HOOK = registry.project_root() / ".claude" / "hooks" / "path_guard.py"
 BLOCKED = 2
 ALLOWED = 0
 
+ON_WINDOWS = os.name == "nt"
+posix_only = unittest.skipIf(ON_WINDOWS, "the POSIX shell scan runs only off Windows")
+
 
 class PathGuardTests(unittest.TestCase):
     def setUp(self):
@@ -244,6 +247,48 @@ class PathGuardTests(unittest.TestCase):
         )
         self.assertEqual(code, BLOCKED)
         self.assertIn("Windows", stderr)
+
+    @posix_only
+    def test_posix_lookalikes_in_a_command_are_allowed(self):
+        """Redirects, program paths, URLs, slash commands, HTML and patterns are not outside paths."""
+        for command in (
+            "ls 2>/dev/null",
+            "echo hi > /dev/stderr",
+            "/usr/bin/env python3 -V",
+            "/usr/local/bin/tool --help",
+            "curl -sS https://example.com/etc/x",
+            "sed -e 's/etc/b/' f",
+            'python -c "print(7 // 2, 7 / 2)"',
+            "grep -c '</div>' page.html",
+            "grep -c '</var>' page.html",
+            "cat <notes.txt",
+            "echo run /list-skills then /auto-process",
+            f"cat {self.project_root / 'notes.txt'}",
+            f"ls {self.project_root}",
+        ):
+            code, stderr = self.run_hook({"command": command})
+            self.assertEqual(code, ALLOWED, f"{command}: {stderr}")
+
+    @posix_only
+    def test_posix_system_paths_in_a_command_are_blocked(self):
+        for command in (
+            "cat /etc/hosts",
+            'cat "/etc/passwd"',
+            "cat '/root/.bashrc'",
+            "ls /etc",
+            "cp x /tmp/out.txt",
+            "head < /proc/cpuinfo",
+            "cat </etc/hostname",
+            "wc -l 0</var/log/syslog",
+            "diff <(cat a) </tmp/b",
+            "x=$(cat /home/other/secret)",
+            "cat /usr/share/dict/words",
+            "cat /Users/someone/notes.txt",
+            "cat /usr/bin/../../etc/shadow",
+        ):
+            code, stderr = self.run_hook({"command": command})
+            self.assertEqual(code, BLOCKED, command)
+            self.assertIn("named in this command", stderr)
 
 
 if __name__ == "__main__":

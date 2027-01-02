@@ -22,7 +22,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or HERE.parents[1])
 sys.path.insert(0, str(HERE))
-from commit_gate import SHELL_C, git_subcommands  # noqa: E402
+from commit_gate import SHELL_C, git_calls, git_subcommands  # noqa: E402
 
 GO = re.compile(r"(?i)(?<![a-z])(?:go|yes)(?![a-z])|ลุย|เริ่มเลย|ดำเนินการ|ทำเลย|ได้เลย|อนุมัติ|ตกลง|ทำจนเสร็จ|ทำให้เสร็จ")
 NOT_GO = re.compile(r"(?i)\b(?:don['’]?t|not|no|never|wait|later|hold)\b|ไม่|อย่า|รอ|ไหม|\?")
@@ -91,7 +91,16 @@ SHELLS = re.compile(r"(?i)\b(?:ba|z|da|k|s)?sh\b|pwsh|powershell|\bcmd\b|xargs|\
 # In the mode a lesson candidate may be queued, never saved, decided or removed.
 LESSON_SAVE = re.compile(r"lessons_queue\.py[\"']?(?:\s+--root[ =]\S+)*\s+[\"']?(auto-save|decide|forget)\b")
 GIT_BLOCKED = {"commit", "push", "reset", "clean", "rm", "mv", "restore", "checkout", "switch", "stash", "rebase",
-               "merge", "pull", "revert", "cherry-pick", "am", "apply"}
+               "merge", "pull", "revert", "cherry-pick", "am", "apply", "update-ref", "filter-branch", "filter-repo",
+               "fast-import", "replace", "prune", "gc"}
+# These also have harmless forms (`git branch --list`), so only the arguments that delete, move or force are
+# blocked. A bundle of short flags is at most 5 letters: `--sort -creatordate` is a key, not a flag.
+GIT_BLOCKED_ARGS = {
+    "branch": re.compile(r"(?:^|\s)(?:-[a-zA-Z]{0,2}[dDmMCf][a-zA-Z]{0,2}|--(?:d\w*|mov?e?|force?))(?=\s|$)"),
+    "tag": re.compile(r"(?:^|\s)(?:-[a-zA-Z]{0,2}[df][a-zA-Z]{0,2}|--(?:d\w*|force?))(?=\s|$)"),
+    "reflog": re.compile(r"^\s*(?:expire|delete|drop)\b"),
+    "worktree": re.compile(r"^\s*(?:remove|prune|move)\b"),
+}
 
 
 def plain(text):
@@ -118,6 +127,13 @@ def strip_heredocs(command):
                 or (not match.group(1) and re.search(r"\$\(|`", body)))  # bash runs these
         return match.group() if keep else first + "\nX"  # the rest of the line is still commands
     return HEREDOC.sub(drop, command)
+
+
+def blocked_git(command):
+    """The git subcommands in the command that the mode forbids."""
+    found = git_subcommands(re.sub(r"\bstash\s+(?:list|show)\b", "log", command)) & GIT_BLOCKED
+    return sorted(found | {name for name, args in git_calls(command)
+                           if name in GIT_BLOCKED_ARGS and GIT_BLOCKED_ARGS[name].search(re.sub(r"[\"')]", "", args))})
 
 
 def budget_flags(command):
@@ -295,7 +311,7 @@ def on_tool(data):
     if target and PROTECTED.search(open_unlocked(target, state)):
         deny(f"this file is protected in the mode: {target}")
     command = str(tool_input.get("command") or "")
-    blocked = sorted(git_subcommands(re.sub(r"\bstash\s+(?:list|show)\b", "log", command)) & GIT_BLOCKED)
+    blocked = blocked_git(command)
     if blocked:
         deny(f"git {blocked[0]} is not allowed in the mode.")
     if REMOVES.search(strip_heredocs(command)) or REMOVES_CODE.search(command):

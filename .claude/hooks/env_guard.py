@@ -21,6 +21,9 @@ direction: any quoted text that holds a space and the word git is read as a
 command (a commit message that spells a force-add of a .env file, or
 `git log --grep "git commit"` while a .env is staged), and every backtick is
 treated as a subshell separator, including a PowerShell escape backtick.
+
+A tracked .env can be untracked: a staged deletion puts no secret in the
+commit. Every other staged change to one is blocked.
 """
 import sys
 import json
@@ -43,6 +46,22 @@ SEGMENT_SPLIT = re.compile(r"&&|\|\||[;&|\n]")
 GIT_NAMES = {"git", "git.exe"}
 # Global git options that consume the next token as their value.
 OPTIONS_WITH_VALUE = {"-c", "-C", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
+# What closes or redirects a command: `(git add -Af)`, `git add . --force>log`.
+GROUPING = re.compile(r"[()]")
+REDIRECT_SIGN = re.compile(r"[<>]")
+# A `git commit` with its global options, up to where its own words start.
+COMMIT = re.compile(
+    r"\bgit(?:\.exe)?[\"']?(?:\s+(?:(?:-[Cc]|--git-dir|--work-tree|--namespace|--exec-path)[ =]"
+    r"(?:\"[^\"]*\"|'[^']*'|[^\s;&|]+)|-[^\s;&|]+))*\s+[\"']?commit[\"']?(?![\w-])",
+    re.IGNORECASE,
+)
+# The words of a `git commit`, read up to the end of that command.
+REDIRECT = re.compile(r"(?:&|\d*)[<>]+[&|]?[ \t]*[^\s;&|)]*")
+WORD = re.compile(r"(?:\"(?:\\.|[^\"\\])*\"|'[^']*'|\\.|[^\s\"'\\;&|<>()`])+", re.DOTALL)
+# `git commit` options whose value is the next word; short ones may end a bundle (`-qm`),
+# but in `-mfirst` the value is already there.
+VALUE_OPTION = re.compile(r"-[^\WmFCctuS]*[mFCct]|--(?:message|file|author|date|template|reuse-message|reedit-message"
+                          r"|fixup|squash|trailer|cleanup)")
 
 
 def block(message):
@@ -80,8 +99,21 @@ def normalise(command):
 
 
 def git_calls(command):
-    """Yield (subcommand, arguments) for the git call in each command segment."""
-    for segment in SEGMENT_SPLIT.split(normalise(command)):
+    """Yield (subcommand, arguments) for the git call in each command segment.
+
+    The command is read twice: as written, so a quoted name that holds a bracket
+    stays whole, and with brackets and redirects cut off, so `(git add --forc)`
+    and `git add . --force>log` end where the shell ends them.
+    """
+    text = normalise(command)
+    yield from segment_calls(text)
+    cut = REDIRECT_SIGN.sub(" ", GROUPING.sub(";", text))
+    if cut != text:
+        yield from segment_calls(cut)
+
+
+def segment_calls(text):
+    for segment in SEGMENT_SPLIT.split(text):
         tokens = split_tokens(segment)
         for token in tokens:
             # A quoted nested shell string (`cmd /c "git add -f .env"`) is one
@@ -112,6 +144,7 @@ def git(*args):
         result = subprocess.run(
             ["git", *args],
             cwd=PROJECT_ROOT, capture_output=True, text=True, timeout=10,
+            encoding="utf-8", errors="surrogateescape",
         )
     except Exception as e:
         block(f"cannot run git ({e}); failing closed.")
@@ -123,23 +156,55 @@ def git(*args):
     return result.stdout
 
 
-def staged_env_files():
-    """Env files already in the index."""
-    return [f for f in git("diff", "--cached", "--name-only").splitlines() if is_env_file(f)]
+def staged_env_files(change="d"):
+    """Env files with a staged change, deletions left out (`D`: deletions only).
+
+    A deletion puts no secret in the commit; it is how a tracked .env is
+    untracked. `--no-renames` lists a rename or copy to a .env as an added file.
+    `-z`: git quotes non-ASCII paths otherwise.
+    """
+    names = git("diff", "--cached", "--name-only", "--no-renames", f"--diff-filter={change}", "-z")
+    return [f for f in names.split("\0") if is_env_file(f)]
 
 
-def ignored_env_files():
-    """Env files git is currently ignoring - what a force-add would sweep in."""
-    found = []
-    for line in git("status", "--porcelain", "--ignored=matching").splitlines():
-        if not line.startswith("!!"):
-            continue
-        path = line[2:].strip()
-        if path.endswith("/"):
-            continue  # a collapsed directory, not a file
-        if is_env_file(path):
-            found.append(path)
-    return found
+def untracked_env_files():
+    """Env files not in the index, ignored or not - what a force-add would sweep in.
+
+    `ls-files --others` lists files inside a wholly ignored folder one by one;
+    `git status --ignored` collapses that folder to one line and hides them.
+    `top`: the project may be a subfolder of the repo.
+    """
+    paths = git("ls-files", "--others", "-z", "--", ":(top,glob)**/.env*").split("\0")
+    return [path for path in paths if is_env_file(path)]
+
+
+def commit_names_paths(command):
+    """True when a `git commit` names paths, or when its words cannot be read."""
+    joined = re.sub(r"[\\`]\r?\n", " ", command)  # line continuations
+    starts = [match.end() for match in COMMIT.finditer(joined)]
+    if not starts:
+        return True
+    for at in starts:
+        is_value = False
+        while True:
+            at = re.compile(r"[ \t\r]*").match(joined, at).end()
+            redirect = REDIRECT.match(joined, at)
+            if redirect:
+                at = redirect.end()
+                continue
+            if at == len(joined) or joined[at] in ";&|)\n#":
+                break
+            word = WORD.match(joined, at)
+            if not word:
+                return True
+            at, text = word.end(), word.group()
+            if is_value:
+                is_value = False
+            elif not text.startswith("-") or text == "--" or text.startswith("--pathspec"):
+                return True
+            else:
+                is_value = bool(VALUE_OPTION.fullmatch(text))
+    return False
 
 
 def check_add(arguments, command):
@@ -163,13 +228,37 @@ def check_add(arguments, command):
         )
     # A force-add of a directory or glob names no .env but sweeps one in anyway:
     # `git add -f .` defeats .gitignore.
-    offenders = ignored_env_files()
+    offenders = untracked_env_files()
     if offenders:
         block(
             "this is a force-add, which defeats .gitignore, and these secret "
             "files would be swept in:\n"
             + "\n".join(f"  {f}" for f in offenders)
             + "\n  Add the specific paths you want instead of forcing."
+        )
+
+
+def check_commit(subcommand, command):
+    offenders = staged_env_files()
+    if offenders:
+        block(
+            ".env file(s) are staged and would be committed/pushed:\n"
+            + "\n".join(f"  {f}" for f in offenders)
+            + "\n  Run 'git reset HEAD <file>' to unstage before committing."
+        )
+    if subcommand != "commit":
+        return
+    # `git commit .` takes files from disk, so it would put an untracked .env back.
+    offenders = staged_env_files("D")
+    if offenders:
+        top = git("rev-parse", "--show-toplevel").rstrip("\r\n")
+        offenders = [f for f in offenders if os.path.lexists(os.path.join(top, f))]
+    if offenders and commit_names_paths(command):
+        block(
+            "these .env file(s) are being untracked, and a commit that names paths "
+            "would put them back:\n"
+            + "\n".join(f"  {f}" for f in offenders)
+            + "\n  Commit the staged changes without naming paths (long message: git commit -F <file>)."
         )
 
 
@@ -199,13 +288,7 @@ def main():
         if subcommand in ("add", "stage"):  # `git stage` is a built-in alias of `git add`
             check_add(arguments, command)
         elif subcommand in ("commit", "push"):
-            offenders = staged_env_files()
-            if offenders:
-                block(
-                    ".env file(s) are staged and would be committed/pushed:\n"
-                    + "\n".join(f"  {f}" for f in offenders)
-                    + "\n  Run 'git reset HEAD <file>' to unstage before committing."
-                )
+            check_commit(subcommand, command)
 
 
 if __name__ == "__main__":
