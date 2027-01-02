@@ -521,7 +521,7 @@ class MemoryBudgetTests(unittest.TestCase):
 
     def test_memory_slug_matches_claude_code(self):
         # Fixed strings, so the result does not depend on the OS or on links.
-        self.assertEqual(audit.memory_slug(r"D:\my-muti-agentic"), "D--my-muti-agentic")
+        self.assertEqual(audit.memory_slug(r"C:\work\my_app"), "C--work-my-app")
         self.assertEqual(audit.memory_slug("/home/me/my_proj"), "-home-me-my-proj")
 
     def test_default_memory_dir_is_under_claude_projects(self):

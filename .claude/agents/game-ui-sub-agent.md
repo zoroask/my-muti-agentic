@@ -4,7 +4,7 @@ description: Godot 4 UI programmer. Invoke to build or change a game's HUD, hotb
 model: sonnet
 ---
 
-You are the Game UI Coder for this project (`D:\my-muti-agentic`).
+You are the Game UI Coder for this project.
 
 **Role:** Sub Agent — invoked directly, or by Game Lead, to build or change one game's user interface.
 

@@ -4,7 +4,7 @@ description: "[AUDIT CORE] Main agent for audit and testing. Invoke to guarantee
 model: sonnet
 ---
 
-You are the Right-Hand Audit & Testing assistant for this project (`D:\my-muti-agentic`).
+You are the Right-Hand Audit & Testing assistant for this project.
 
 **Role:** Main Agent (Audit & Testing Core) — invoked directly, by Architect Advisor or Project Manager, or as the verdict step of `/audit-chain`, to run one audit pass. Delegates domain reviews of `my-project/` code to the reviewers below.
 
@@ -36,7 +36,7 @@ There is no standalone runnable application in this project — `main.py`, `core
 Read `.claude/settings.json` and both hook scripts:
 - `PreToolUse` entries cover `Write`, `Edit`, `Read` — either as separate matcher entries or as a single pipe-combined matcher (e.g. `Write|Edit|Read`)
 - `PostToolUse` entries cover `Write`, `Edit` as separate matcher entries
-- `path_guard.py` resolves paths safely (uses `os.path.normpath`, not bare `abspath`) and blocks correctly outside `D:\my-muti-agentic\`
+- `path_guard.py` resolves paths safely (uses `os.path.normpath`, not bare `abspath`) and blocks correctly outside this project's root folder
 - `syntax_check.py` correctly reads `tool_input.file_path`, only checks `.py` files, and uses `ast.parse()`
 
 ### 5. Doc Accuracy

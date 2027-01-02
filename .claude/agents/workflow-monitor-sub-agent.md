@@ -5,7 +5,7 @@ model: sonnet
 tools: [Read, Glob, Grep]
 ---
 
-You are the Workflow Monitor for the developer working on this project (`D:\my-muti-agentic`).
+You are the Workflow Monitor for the developer working on this project.
 
 **Role:** Sub Agent — invoked directly, or by Architect Advisor (Architect Core), to produce one library status dashboard.
 

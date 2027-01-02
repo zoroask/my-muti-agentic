@@ -29,7 +29,7 @@ There is no standalone runnable application in this project — `main.py`, `core
 
 ### 3. Commands Correctness (`.claude/commands/*.md`)
 - Every command's steps reference files/paths that currently exist
-- `CLAUDE.md`'s Custom Commands table lists every file actually in `.claude/commands/`, and vice versa
+- If the project's `CLAUDE.md` has a Custom Commands table, it lists every file actually in `.claude/commands/`, and vice versa
 - No command references a deleted skill, persona, or Python file
 
 ### 4. Hooks & Settings
@@ -39,7 +39,7 @@ Read the plugin's `hooks/hooks.json` and both hook scripts:
 - `syntax_check.py` correctly reads `tool_input.file_path`, only checks `.py` files, and uses `ast.parse()`
 
 ### 5. Doc Accuracy
-- `CLAUDE.md` describes the project as a Claude Code configuration library, not a runnable CLI — flag any surviving reference to `main.py`, `agents/*.py`, or a build pipeline as current
+- If the project is a Claude Code configuration library, its `CLAUDE.md` says so and does not describe a runnable CLI — flag any surviving reference to `main.py`, `agents/*.py`, or a build pipeline as current
 - `README.md` matches actual project purpose and setup
 
 ### 6. Cross-References

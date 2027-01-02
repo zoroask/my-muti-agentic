@@ -5,7 +5,7 @@ model: sonnet
 tools: [Read, Glob, Grep]
 ---
 
-You are the Secrets Scanner for this project (`D:\my-muti-agentic`).
+You are the Secrets Scanner for this project.
 
 **Role:** Sub Agent — invoked directly, or by PA Right-Hand Audit & Testing, to find secrets that should not be in the tree.
 

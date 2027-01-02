@@ -16,15 +16,16 @@ Turn one requirement into one audited design for one `<project-root>/<subproject
 - **Owners** — build owners come from `system-types.md` (keep it in sync with the core-process Stage 7 table).
 - **Depth** — Light when there are 8 or fewer requirements and one milestone, otherwise Full. Phase skills and reference files mark what Light skips.
 - **Load on demand** — read a phase skill or reference file only when its step starts; never re-read a file already read in the same run.
-- **Handoff** — steps 4, 6 and 9 each end with a STATE block in the format of `state-schema.md`, so a fresh runner can continue without the earlier history.
-- **Output size** — `DESIGN.md` and `demo.html` are delivered in separate replies, never together.
+- **Handoff** — steps 4, 6, 7 and 9 each end with a STATE block in the format of `state-schema.md`, so a fresh runner can continue without the earlier history.
+- **Output size** — `DESIGN.md` and `demo.html` are delivered in separate replies, never together, each under 20,000 tokens. The Design Lead is read-only: it returns the file text, and the main session writes it after the step 11 "yes".
 
 ## Phases
 | Phase | Steps | Skill or file | Input | Output |
 |---|---|---|---|---|
 | A | 1–4 | requirement-audit | the user's requirement | audit report + STATE #1 |
 | B | 5–6 | `system-types.md`, ui-design-selection | STATE #1 | system type, UI spec, demo choice + STATE #2 |
-| C | 7–9 | `design-and-diagrams.md`, project-schedule, challenge-plan | STATE #2 | text design, diagrams, schedule + STATE #3 |
+| C1 | 7 | `design-and-diagrams.md` | STATE #2 | text design and diagrams + STATE #3a |
+| C2 | 8–9 | project-schedule, challenge-plan | STATE #3a and the C1 text | schedule and challenge + STATE #3, then PACKAGE with the full DESIGN.md text |
 | D | 10 | `demo.md` (only if chosen) | STATE #3 | demo.html, in its own reply |
 
 ## Steps
@@ -39,7 +40,7 @@ Turn one requirement into one audited design for one `<project-root>/<subproject
 9. **Challenge** — run challenge-plan; revise or drop what fails.
 10. **Demo (if chosen)** — follow `demo.md`; skip this step when the user chose "No demo".
 11. **Present** — run the central cross-check, then plugin-rules § Approval gate: the audit summary, design, diagrams, schedule and the demo if one was made; then STOP.
-12. **Save and hand off** — on "yes", write `<project-root>/<subproject>/DESIGN.md` (sections in `design-and-diagrams.md`) and, if a demo was made, `<project-root>/<subproject>/demo/demo.html`, then give the owner a four-part brief (objective, output format, tools and sources, boundaries), pointing to `DESIGN.md`. The brief is for the presentation only; never start or offer the build.
+12. **Save and hand off** — on "yes", write `<project-root>/<subproject>/DESIGN.md` (sections in `design-and-diagrams.md`; first line `Status: Approved`) and, if a demo was made, `<project-root>/<subproject>/demo/demo.html`, then give the owner a brief (objective, output format, tools and sources, boundaries, approved recap), pointing to `DESIGN.md`; the recap is its UI design and decisions. The brief is for the presentation only; never start or offer the build.
 
 ## Central cross-check (step 11)
 Before presenting, check across all phases: the STATE Answers hold a user or "decide for me" source for steps 5 and 6 (if not, go back and ask; never present); every R appears in the Start → Goal list and on a diagram; every name in diagrams, wireframes and contracts matches the STATE names registry; every assumption is listed; schedule dates skip weekends and blocked dates; the demo (if made) covers or lists every R; every user answer Qn is quoted exactly where risks and assumptions cite it; every dependency of a first-milestone item is also in the first milestone. Fix mismatches before presenting.

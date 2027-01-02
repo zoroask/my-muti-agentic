@@ -603,8 +603,8 @@ def default_memory_dir(root: Path) -> Path:
     """Where Claude Code keeps this project's memory.
 
     Claude Code names the folder after the project path with every character
-    that is not a letter or digit replaced by `-`: `D:\\my-muti-agentic`
-    becomes `D--my-muti-agentic`.
+    that is not a letter or digit replaced by `-`: `C:\\work\\my_app`
+    becomes `C--work-my-app`.
     """
     return Path.home() / ".claude" / "projects" / memory_slug(str(root.resolve())) / "memory"
 

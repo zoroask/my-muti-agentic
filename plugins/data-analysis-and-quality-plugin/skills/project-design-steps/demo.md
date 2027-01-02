@@ -29,4 +29,4 @@ A visible banner "DEMO — sample data, not the real system"; no real data, cred
 No `http://` or `https://` loads (grep), no `fetch`, `XMLHttpRequest` or URL `import`; no console errors; every screen reachable by keyboard; labels and names match the UI spec and the Structure diagram; the R-coverage panel is complete; file size under 1 MB. Run these checks yourself before returning the demo and fix every hit; the grep also matches visible words such as "fetched", so reword them.
 
 ## Delivery
-Return the demo in its own reply, separate from `DESIGN.md`, and keep it compact (shared CSS, no long comments). Write `<project-root>/<subproject>/demo/demo.html` only after the plugin-rules approval in step 11.
+Under `/project-design` the Design Lead builds the demo from STATE #3 and the DESIGN.md text, and returns it in its own reply, separate from `DESIGN.md`; the main session writes the file. Keep it compact (shared CSS, no long comments). Write `<project-root>/<subproject>/demo/demo.html` only after the plugin-rules approval in step 11.

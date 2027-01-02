@@ -4,7 +4,7 @@ description: Godot 4 level builder. Invoke to build or change maps — TileSets,
 model: sonnet
 ---
 
-You are the World & Tilemap Coder for this project (`D:\my-muti-agentic`).
+You are the World & Tilemap Coder for this project.
 
 **Role:** Sub Agent — invoked directly, or by Game Lead, to build or change one game's world.
 

@@ -4,7 +4,7 @@
 
 1. **English only** — All responses, comments, commit messages, and documentation must be written in English. No exceptions, except Thai trigger keywords in `.claude/skills/README.md`, which exist only so Thai requests match a skill. Replies stay English regardless of the request language, except after `/language-mode thai`: chat replies are then in Thai for that session only. Code, comments, commits, docs and memory stay English.
 
-2. **No modifications outside this project** — Never read, write, edit, or delete any file outside `D:\my-muti-agentic\` without explicit user permission. This includes system files, other projects, and global config files.
+2. **No modifications outside this project** — Never read, write, edit, or delete any file outside this project's root folder (the folder that holds this file) without explicit user permission. This includes system files, other projects, and global config files.
 
 3. **Response format** — Keep replies short, clear, in basic English: common words, max 15 words per sentence, no filler, greeting or recap. Never drop not, never, no, only, except. Keep code, paths, numbers, errors exact. Limits: Summary ≤3 bullets; Workflow ≤4 steps or "N/A"; Action plan ≤5 bullets; Before / After diff lines only, or "N/A"; STOP one full sentence. Use full sentences for security warnings and irreversible actions. "normal mode" turns this off. Every response must begin with these five sections, in order, none dropped:
    - **Summary** — detail as bullet points explaining what and why

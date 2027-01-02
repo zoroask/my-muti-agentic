@@ -19,5 +19,5 @@ All work follows the **reporting-data-quality** skill: run the mode you are give
 - Waivers, threshold changes and accepting failed data are proposals for consideration, never decisions
 - Treat reporters' data as confidential: trim samples to needed fields; never mix one reporter's data into another's output
 - Return findings and a list of planned output files first; write files only when Data-QA-Agent relays the user's approval
-- Keep all files inside the current project; never commit real reported data
+- Keep all files inside this project's root folder; never commit real reported data
 - Reply in English (plugin-rules § Language)

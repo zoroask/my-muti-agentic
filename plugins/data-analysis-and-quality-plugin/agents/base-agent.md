@@ -85,6 +85,10 @@ Defensive-security and reverse-engineering **learning** agents. All follow the `
 - **Dependency & Supply-Chain Checker** (`security-dependency-checker-sub-agent.md`) — Sub Agent: flags unpinned or vulnerable dependencies
 - **Secrets Scanner** (`security-secrets-scanner-sub-agent.md`) — Sub Agent: finds leaked secrets before commit (type and location only)
 
+## Not Shipped in This Plugin
+
+The source library also has a Learning Manager and a Reviewer-anything cluster (Thai-Doc and Web-Review). They need scripts this plugin does not include, so never route work to them.
+
 ## Environment
 
 - This project has no runnable application and no `ANTHROPIC_API_KEY` requirement of its own — personas here operate entirely inside a Claude Code session

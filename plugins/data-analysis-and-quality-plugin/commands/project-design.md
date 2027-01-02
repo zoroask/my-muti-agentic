@@ -14,24 +14,38 @@ offline demo, via the Design Lead. $ARGUMENTS is the idea or requirement.
    folder listing. Turn the name into the folder name
    (lowercase kebab-case, e.g. "Expense Tracker" → `expense-tracker`); if that
    folder already exists, ask whether to pick another name or design inside it.
-3. Invoke the Design Lead subagent with the request. Loop on its reply:
+   If `DESIGN.md` already exists there, ask whether to overwrite it or pick
+   another name.
+3. Invoke the Design Lead subagent with the request. The phase order is
+   A → B → C1 → C2, then D if a demo was chosen; one phase per pass. The
+   Design Lead is read-only and writes nothing. Loop on its reply:
    - QUESTIONS — ask them with AskUserQuestion (keep its order and the
      "(Recommended)" labels), then continue the same subagent (SendMessage)
      with the answers and its state block.
-   - BLOCKED — show the reason and the options it names; stop.
-   - PHASE DONE — continue the same subagent (SendMessage) with its STATE block.
+   - BLOCKED — stop and show the reason and the options it names. After the
+     user answers, continue the same subagent with the answer, or end the run
+     if the user says so.
+   - PHASE DONE — continue the same subagent at once (SendMessage) with its
+     STATE block and "Continue to Phase <next>". Never leave it idle after
+     PHASE DONE.
    - PACKAGE — check that its STATE Answers include steps 5 and 6 from the
-     user. If not, continue the same subagent with those questions; leave the
-     loop only when they are answered.
-   Stop after 8 passes and show where it got to. Relay answers only; never ask
-   the subagent to shorten, merge or skip question batches.
+     user. If not, send those questions to the same subagent (SendMessage);
+     leave the loop only when they are answered. If a demo was chosen and not
+     returned yet, continue the same subagent to Phase D first.
+   Stop after 12 passes and show where it got to. Send input changes (new refs
+   or files) only between passes. If one must go mid-pass, send one message:
+   "apply and continue to Phase <X>"; never queue a second. Relay answers only;
+   never ask the subagent to shorten, merge or skip question batches.
 4. Present the package per plugin-rules § Approval gate (audit verdict, design,
    diagrams, schedule, demo summary), then STOP.
-5. On "yes", write only `<project-root>/<subproject>/DESIGN.md` and, if a demo
-   was produced, `<project-root>/<subproject>/demo/demo.html`, from the package's
+5. On "yes", write only `<project-root>/<subproject>/DESIGN.md`, with
+   `Status: Approved` as its first line, and, if a demo was produced,
+   `<project-root>/<subproject>/demo/demo.html`, from the package's
    `=== FILE ===` blocks. For a demo, run the checks in `project-design-steps/demo.md`
    (grep for `http://`, `https://`, `fetch`, `XMLHttpRequest`; size under 1 MB).
-   Then show the four-part brief for the owning Lead.
+   On anything else, write nothing and tell the user that no file was saved.
+   After writing, show the brief for the owning Lead (its approved recap is the
+   UI design and decisions in DESIGN.md).
 
 ## Rules
 - Design only: the output is DESIGN.md and the demo, for presenting to
